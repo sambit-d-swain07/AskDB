@@ -1,11 +1,13 @@
 from fastapi import FastAPI
 
 from app.auth.router import auth_router, users_router
+from app.chat.router import chat_router
 
 app = FastAPI(title="AskDB API")
 
 app.include_router(auth_router)
 app.include_router(users_router)
+app.include_router(chat_router)
 
 
 @app.get("/api/health")
