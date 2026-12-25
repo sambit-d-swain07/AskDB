@@ -183,6 +183,49 @@ def test_business_terms_admin_crud_and_validation():
             db.commit()
 
 
+def test_history_rerun_enforces_ownership_and_read_only():
+    question = f"pytest-rerun-{uuid.uuid4().hex[:8]}"
+    hid = None
+    try:
+        with SessionLocal() as db:
+            from app.db.models import User
+
+            mgr = db.scalar(select(User).where(User.email == "manager@gmail.com"))
+            hist = QueryHistory(
+                user_id=mgr.id,
+                question=question,
+                sql="SELECT id, name FROM v_product_catalog ORDER BY id LIMIT 2",
+                verdict="certified",
+            )
+            db.add(hist)
+            db.flush()
+            db.add(
+                CertificationCheck(
+                    history_id=hist.id,
+                    check_name="intent",
+                    passed=True,
+                    reason="Returns 2 products.",
+                )
+            )
+            db.commit()
+            hid = hist.id
+
+        with TestClient(app) as mgr_client:
+            _login(mgr_client, "manager@gmail.com", "SEED_MANAGER_PASSWORD")
+            res = mgr_client.post(f"/api/history/{hid}/rerun")
+            assert res.status_code == 200
+            data = res.json()
+            assert data["verdict"] == "certified"
+            assert data["type"] == "result"
+            assert data["row_count"] == 2
+
+        with TestClient(app) as emp_client:
+            _login(emp_client, "employee@gmail.com", "SEED_EMPLOYEE_PASSWORD")
+            assert emp_client.post(f"/api/history/{hid}/rerun").status_code == 404
+    finally:
+        _cleanup_history(question)
+
+
 def test_write_or_delete_requests_rejected_as_read_only():
     write_questions = [
         ("manager@gmail.com", "SEED_MANAGER_PASSWORD", "Delete product 1"),

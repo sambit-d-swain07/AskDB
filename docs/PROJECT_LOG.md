@@ -233,3 +233,16 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/components/ui/ruixen-moon-chat.js`, `frontend/app/chat/page.js`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Refresh `http://localhost:3000/chat`, verify the moon backdrop and frosted-glass composer, click a starter pill, submit a question, and verify independent scrolling with the bottom-pinned composer.
+
+---
+
+## Feature Fix: Clicking Sidebar History Opens Full Chat (2026-12-25)
+
+- **What changed**: Added `POST /api/history/{history_id}/rerun` in `backend/app/history/router.py` (owner or admin only; re-executes ONLY `certified` SQL through `execute_certified_query` with the read-only role engine; rejected/clarification items return saved metadata without executing SQL). Updated sidebar history links in `RoleShell.js` and added `Open in chat →` links in `frontend/app/history/page.js` pointing to `/chat?history=<id>`. Updated `frontend/app/chat/page.js` (wrapped in `<Suspense>` for Next.js 16) to load the saved question, verdict, SQL, checks, table, and chart directly inside `/chat` when `?history=<id>` is set, and clear the param on `New Chat`. Added `test_history_rerun_enforces_ownership_and_read_only`.
+- **Why**: Clicking a past query in the sidebar previously navigated to the `/history` list page instead of opening that chat with its answer.
+- **Files**: `backend/app/history/router.py`, `backend/tests/test_history_and_terms.py`, `frontend/components/RoleShell.js`, `frontend/app/chat/page.js`, `frontend/app/history/page.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**:
+  - **Bug**: Clicking a specific query in the sidebar opened the generic `/history` list instead of that conversation's answer.
+  - **Cause**: Sidebar links pointed to `/history` and there was no endpoint/route parameter to re-open a saved query in `/chat`.
+  - **Fix**: Added `POST /api/history/{history_id}/rerun` and wired `/chat?history=<id>`.
+- **How to test**: Run `pytest tests/test_history_and_terms.py -v` in `backend/`, `npm run build` in `frontend/`, then click any past query in the left sidebar or **Open in chat →** on `/history`.

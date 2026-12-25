@@ -14,6 +14,8 @@ from app.auth.dependencies import get_current_user, require_roles
 from app.certify import check_safety
 from app.db.models import BusinessTerm, QueryHistory, User
 from app.db.session import get_db
+from app.execute import QueryCertificationError, execute_certified_query
+from sqlalchemy.exc import DBAPIError
 
 history_router = APIRouter(prefix="/api/history", tags=["history"])
 terms_router = APIRouter(prefix="/api/terms", tags=["terms"])
@@ -148,6 +150,110 @@ def get_history_item(
     if current_user.role != "admin" and item.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="History item not found.")
     return _serialize_history(item)
+
+
+@history_router.post("/{history_id}/rerun")
+def open_history_in_chat(
+    history_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Open a saved history item in /chat; re-executes ONLY certified SQL read-only."""
+    import json
+
+    item = db.scalar(
+        select(QueryHistory)
+        .options(selectinload(QueryHistory.checks), selectinload(QueryHistory.user))
+        .where(QueryHistory.id == history_id)
+    )
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="History item not found.")
+    if current_user.role != "admin" and item.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="History item not found.")
+
+    checks = [
+        {"name": c.check_name, "passed": bool(c.passed), "reason": c.reason}
+        for c in item.checks
+    ]
+
+    if item.verdict == "needs_clarification":
+        clarify_q = None
+        options = []
+        for c in item.checks:
+            if c.check_name == "clarification" and c.reason:
+                try:
+                    parsed = json.loads(c.reason)
+                    clarify_q = parsed.get("question")
+                    options = parsed.get("options") or []
+                except Exception:
+                    clarify_q = c.reason
+        return {
+            "type": "clarify",
+            "verdict": "needs_clarification",
+            "question": item.question,
+            "explanation": clarify_q or "This question needed clarification.",
+            "options": options,
+            "sql": None,
+            "checks": [],
+            "history_id": item.id,
+            "retried": False,
+        }
+
+    if item.verdict != "certified" or not item.sql:
+        failed = [f"{c['name']}: {c['reason']}" for c in checks if not c["passed"]]
+        return {
+            "type": "rejected",
+            "verdict": "rejected",
+            "question": item.question,
+            "sql": item.sql or None,
+            "explanation": (
+                "; ".join(failed)
+                if failed
+                else "This query was rejected and cannot be executed."
+            ),
+            "checks": checks,
+            "history_id": item.id,
+            "retried": False,
+        }
+
+    # Re-execute using the current user's read-only role engine (never DATABASE_URL).
+    try:
+        result = execute_certified_query(item.sql, current_user.role)
+    except QueryCertificationError as exc:
+        return {
+            "type": "rejected",
+            "verdict": "rejected",
+            "question": item.question,
+            "sql": item.sql,
+            "explanation": str(exc),
+            "checks": exc.checks,
+            "history_id": item.id,
+            "retried": False,
+        }
+    except DBAPIError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Query execution failed or timed out.",
+        )
+
+    intent_reason = next(
+        (c["reason"] for c in checks if c["name"] == "intent" and c.get("reason")),
+        "Re-run of your certified query from history.",
+    )
+    return {
+        "type": "result",
+        "verdict": "certified",
+        "question": item.question,
+        "sql": item.sql,
+        "explanation": intent_reason,
+        "checks": checks,
+        "columns": result["columns"],
+        "rows": result["rows"],
+        "row_count": result["row_count"],
+        "truncated": result["truncated"],
+        "history_id": item.id,
+        "retried": False,
+    }
 
 
 @terms_router.get("", response_model=list[BusinessTermOut])

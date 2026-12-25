@@ -258,7 +258,7 @@ export default function RoleShell({
                 {rows.map((row) => (
                   <li key={row.id}>
                     <Link
-                      href="/history"
+                      href={`/chat?history=${row.id}`}
                       onClick={() => setDrawerOpen(false)}
                       className="block truncate rounded-lg px-2 py-1.5 text-xs text-white/60 transition-colors hover:bg-white/5 hover:text-white"
                       title={row.question}

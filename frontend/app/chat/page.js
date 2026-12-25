@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   BarChart3,
   Boxes,
@@ -213,17 +214,69 @@ function TurnAnswer({ turn, onClarify }) {
 }
 
 function ChatWorkspace({ user, resetKey, onReset }) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const historyParam = searchParams.get("history");
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState([]);
   const bottomRef = useRef(null);
   const nextIdRef = useRef(1);
+  const loadedHistoryRef = useRef(null);
 
   useEffect(() => {
     if (resetKey > 0) {
+      loadedHistoryRef.current = null;
       setQuestion("");
       setTurns([]);
+      if (historyParam) router.replace("/chat");
     }
-  }, [resetKey]);
+  }, [resetKey, historyParam, router]);
+
+  // Load a saved conversation directly into /chat when ?history=<id> is clicked
+  useEffect(() => {
+    if (!historyParam || loadedHistoryRef.current === historyParam) return;
+    loadedHistoryRef.current = historyParam;
+    const id = nextIdRef.current++;
+    setTurns([
+      { id, question: "Loading saved query...", loading: true, slowAi: false, result: null, error: null },
+    ]);
+
+    fetch(`/api/history/${encodeURIComponent(historyParam)}/rerun`, {
+      method: "POST",
+      credentials: "include",
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.detail || `HTTP ${res.status}`);
+        }
+        return data;
+      })
+      .then((data) => {
+        setTurns([
+          {
+            id,
+            question: data.question || "Saved query",
+            loading: false,
+            slowAi: false,
+            result: data,
+            error: null,
+          },
+        ]);
+      })
+      .catch((err) => {
+        setTurns([
+          {
+            id,
+            question: "Saved query",
+            loading: false,
+            slowAi: false,
+            result: null,
+            error: err.message || "Could not load saved query.",
+          },
+        ]);
+      });
+  }, [historyParam]);
 
   useEffect(() => {
     if (turns.length > 0) {
@@ -420,7 +473,17 @@ export default function ChatPage() {
   const handleReset = () => setResetKey((k) => k + 1);
   return (
     <RoleShell allowedRoles={ALL_ROLES} fullBleed onNewChat={handleReset}>
-      {(user) => <ChatWorkspace user={user} resetKey={resetKey} onReset={handleReset} />}
+      {(user) => (
+        <Suspense
+          fallback={
+            <div className="flex h-full items-center justify-center font-mono text-xs uppercase tracking-widest text-white/50">
+              Loading chat...
+            </div>
+          }
+        >
+          <ChatWorkspace user={user} resetKey={resetKey} onReset={handleReset} />
+        </Suspense>
+      )}
     </RoleShell>
   );
 }

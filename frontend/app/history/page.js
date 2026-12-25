@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import RoleShell from "@/components/RoleShell";
 
@@ -119,9 +120,17 @@ function HistoryList({ user }) {
                     </span>
                   )}
                 </div>
-                <span className="text-xs text-zinc-500">
-                  {new Date(item.created_at).toLocaleString()}
-                </span>
+                <div className="flex items-center gap-3">
+                  <Link
+                    href={`/chat?history=${item.id}`}
+                    className="text-xs font-medium text-white/70 underline-offset-4 hover:text-white hover:underline"
+                  >
+                    Open in chat →
+                  </Link>
+                  <span className="text-xs text-zinc-500">
+                    {new Date(item.created_at).toLocaleString()}
+                  </span>
+                </div>
               </div>
 
               <p className="mt-2 text-sm font-medium">{item.question}</p>
