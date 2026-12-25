@@ -309,10 +309,10 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 
 ---
 
-## UI Update: Clean Centered Login Box Alignment (2026-12-25)
+## UX Polish: Motion Transitions, Copy SQL & Remove Top-Right Avatar (2026-12-25)
 
-- **What changed**: Restyled the login form in `frontend/components/ui/neural-access-login.js` to match the user's reference screenshot: centered `max-w-[360px]` column, crisp `Sign in to AskDB` heading, full-width `h-11` rounded bordered `Email` and `Password` inputs with eye toggle, solid `#ebebeb` `Sign in` button, clean divider, and subtle security footer — all floating over the animated purple/indigo Canvas2D `GradientMesh`. Omitted unbacked Google OAuth button.
-- **Why**: User shared a clean centered login box screenshot and asked for proper alignment.
-- **Files**: `frontend/components/ui/neural-access-login.js`, `docs/PROJECT_LOG.md`.
+- **What changed**: Removed the redundant top-right account avatar from the header in `RoleShell.js` (profile stays in the bottom-left sidebar). Added smooth `framer-motion` animations for desktop sidebar collapse/expand, mobile drawer slide, expandable search bar (now also triggered with `Cmd/Ctrl+K`), `/chat` hero entrance, message & answer entrances, and collapsible SQL & checks accordion. Added a one-click **Copy** button with `"Copied"` feedback inside the SQL block, plus subtle tactile hover/press micro-interactions on starter pills.
+- **Why**: User said the site felt too static/direct and asked to remove the top-right account logo in the chat area.
+- **Files**: `frontend/components/RoleShell.js`, `frontend/app/chat/page.js`, `frontend/components/ui/ruixen-moon-chat.js`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
-- **How to test**: Refresh `http://localhost:3000/login` and verify alignment, password toggle, and sign-in flow.
+- **How to test**: Run `npm run build` in `frontend/`, open `http://localhost:3000/chat`, verify no avatar in the top-right corner, press `Ctrl+K` / toggle the sidebar, ask a question to see animated entrances, expand **Show SQL & checks**, and test **Copy**.

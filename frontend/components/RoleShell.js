@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   FileText,
   PanelLeftClose,
@@ -52,9 +53,24 @@ export default function RoleShell({
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [nowMs, setNowMs] = useState(0);
+  const searchInputRef = useRef(null);
 
   useEffect(() => {
     setNowMs(Date.now());
+  }, []);
+
+  // Cmd/Ctrl+K opens and focuses sidebar chat search
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSidebarOpen(true);
+        setSearchOpen(true);
+        requestAnimationFrame(() => searchInputRef.current?.focus());
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   useEffect(() => {
@@ -177,18 +193,27 @@ export default function RoleShell({
       </div>
 
       {/* Expandable search bar */}
-      {searchOpen && (
-        <div className="shrink-0 px-2.5 pb-2">
-          <input
-            type="text"
-            autoFocus
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search chats..."
-            className="w-full rounded-lg border border-white/10 bg-[#141417] px-3 py-1.5 text-[13px] text-white outline-none placeholder:text-white/40 focus:border-white/25"
-          />
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {searchOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="shrink-0 overflow-hidden px-2.5"
+          >
+            <input
+              ref={searchInputRef}
+              type="text"
+              autoFocus
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search chats... (⌘K)"
+              className="mb-2 w-full rounded-lg border border-white/10 bg-[#141417] px-3 py-1.5 text-[13px] text-white outline-none transition-colors placeholder:text-white/40 focus:border-white/30"
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Compact primary nav matching ChatGPT spacing */}
       <nav className="shrink-0 space-y-0.5 px-2 pt-1">
@@ -278,24 +303,44 @@ export default function RoleShell({
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[#050505] text-white">
       {/* Desktop Sidebar */}
-      {sidebarOpen && (
-        <aside className="hidden h-screen w-[260px] shrink-0 border-r border-white/[0.07] lg:block">
-          {sidebarContent}
-        </aside>
-      )}
+      <AnimatePresence initial={false}>
+        {sidebarOpen && (
+          <motion.aside
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 260, opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="hidden h-screen shrink-0 overflow-hidden border-r border-white/[0.07] lg:block"
+          >
+            <div className="h-full w-[260px]">{sidebarContent}</div>
+          </motion.aside>
+        )}
+      </AnimatePresence>
 
       {/* Mobile Drawer */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <aside className="relative z-10 h-full w-[260px] border-r border-white/[0.07] bg-[#08080a] shadow-2xl">
-            {sidebarContent}
-          </aside>
-        </div>
-      )}
+      <AnimatePresence>
+        {drawerOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
+              onClick={() => setDrawerOpen(false)}
+            />
+            <motion.aside
+              initial={{ x: -260 }}
+              animate={{ x: 0 }}
+              exit={{ x: -260 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="relative z-10 h-full w-[260px] border-r border-white/[0.07] bg-[#08080a] shadow-2xl"
+            >
+              {sidebarContent}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Main Column */}
       <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden bg-[#050505]">
@@ -305,7 +350,7 @@ export default function RoleShell({
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open menu"
-              className="grid h-8 w-8 place-items-center rounded-lg text-white/70 hover:bg-white/10 lg:hidden"
+              className="grid h-8 w-8 place-items-center rounded-lg text-white/70 transition-all hover:bg-white/10 active:scale-95 lg:hidden"
             >
               <PanelLeftOpen className="h-4 w-4" />
             </button>
@@ -314,7 +359,7 @@ export default function RoleShell({
                 type="button"
                 onClick={() => setSidebarOpen(true)}
                 aria-label="Open sidebar"
-                className="hidden h-8 w-8 place-items-center rounded-lg text-white/70 hover:bg-white/10 lg:grid"
+                className="hidden h-8 w-8 place-items-center rounded-lg text-white/70 transition-all hover:bg-white/10 active:scale-95 lg:grid"
               >
                 <PanelLeftOpen className="h-4 w-4" />
               </button>
@@ -324,13 +369,6 @@ export default function RoleShell({
               <span className="text-xs capitalize text-white/50">{user.role}</span>
             </span>
           </div>
-
-          <span
-            className="grid h-8 w-8 place-items-center rounded-full bg-white/10 text-xs font-semibold text-white/85"
-            title={`${user.name} (${user.email})`}
-          >
-            {initials}
-          </span>
         </header>
 
         {fullBleed ? (

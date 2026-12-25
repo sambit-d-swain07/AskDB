@@ -145,7 +145,7 @@ export function RuixenMoonComposer({
               key={action.label}
               type="button"
               onClick={() => handleQuickAction(action.prompt)}
-              className="flex items-center gap-1.5 rounded-full border border-neutral-700/80 bg-black/50 px-3.5 py-1.5 text-xs text-neutral-300 backdrop-blur-sm transition-colors hover:bg-neutral-800/80 hover:text-white"
+              className="flex items-center gap-1.5 rounded-full border border-neutral-700/80 bg-black/50 px-3.5 py-1.5 text-xs text-neutral-300 backdrop-blur-sm transition-all duration-150 hover:-translate-y-0.5 hover:border-neutral-500 hover:bg-neutral-800/80 hover:text-white active:translate-y-0 active:scale-[0.97]"
             >
               {action.icon}
               <span>{action.label}</span>

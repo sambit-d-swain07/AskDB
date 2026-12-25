@@ -2,9 +2,12 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   BarChart3,
   Boxes,
+  Check,
+  Copy,
   Package,
   Sparkles,
   TrendingUp,
@@ -44,25 +47,46 @@ function formatCell(val) {
 
 function TurnAnswer({ turn, onClarify }) {
   const [showSql, setShowSql] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopySql(sql) {
+    try {
+      await navigator.clipboard.writeText(sql);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Clipboard API may be unavailable in some contexts
+    }
+  }
 
   if (turn.loading) {
     return (
-      <div className="space-y-1.5 rounded-xl border border-neutral-700/60 bg-black/50 px-4 py-3 backdrop-blur-md">
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="space-y-1.5 rounded-xl border border-neutral-700/60 bg-black/50 px-4 py-3 backdrop-blur-md"
+      >
         <ShimmerText>Thinking</ShimmerText>
         {turn.slowAi && (
           <p className="font-mono text-[11px] text-amber-200/90">
             AI is taking longer than usual. Still waiting (up to 60s timeout)...
           </p>
         )}
-      </div>
+      </motion.div>
     );
   }
 
   if (turn.error) {
     return (
-      <div className="rounded-xl border border-red-400/35 bg-red-950/60 px-4 py-3 text-sm text-red-100 backdrop-blur-md">
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22 }}
+        className="rounded-xl border border-red-400/35 bg-red-950/60 px-4 py-3 text-sm text-red-100 backdrop-blur-md"
+      >
         {turn.error}
-      </div>
+      </motion.div>
     );
   }
 
@@ -70,7 +94,12 @@ function TurnAnswer({ turn, onClarify }) {
   if (!res) return null;
 
   return (
-    <div className="space-y-3 rounded-2xl border border-neutral-700/70 bg-black/55 p-4 backdrop-blur-md sm:p-5">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-3 rounded-2xl border border-neutral-700/70 bg-black/55 p-4 backdrop-blur-md sm:p-5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <VerdictBadge verdict={res.verdict} />
@@ -166,50 +195,79 @@ function TurnAnswer({ turn, onClarify }) {
           <button
             type="button"
             onClick={() => setShowSql((v) => !v)}
-            className="font-mono text-[11px] uppercase tracking-wider text-neutral-300 transition-colors hover:text-white"
+            className="font-mono text-[11px] uppercase tracking-wider text-neutral-300 transition-colors hover:text-white active:scale-[0.98]"
           >
             {showSql ? "Hide SQL & checks" : "Show SQL & checks"}
           </button>
 
-          {showSql && (
-            <div className="mt-2 space-y-3">
-              {res.sql && (
-                <pre className="askdb-scroll overflow-x-auto rounded-xl border border-neutral-700/80 bg-black/60 p-3 font-mono text-xs text-neutral-100">
-                  {res.sql}
-                </pre>
-              )}
+          <AnimatePresence initial={false}>
+            {showSql && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="mt-2 space-y-3">
+                  {res.sql && (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => handleCopySql(res.sql)}
+                        className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-md border border-neutral-700/80 bg-black/75 px-2 py-1 font-mono text-[10px] text-neutral-300 transition-colors hover:border-neutral-500 hover:text-white"
+                      >
+                        {copied ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-400" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                      <pre className="askdb-scroll overflow-x-auto rounded-xl border border-neutral-700/80 bg-black/60 p-3 pr-20 font-mono text-xs text-neutral-100">
+                        {res.sql}
+                      </pre>
+                    </div>
+                  )}
 
-              {res.checks?.length > 0 && (
-                <ul className="grid gap-2 sm:grid-cols-2">
-                  {res.checks.map((chk) => (
-                    <li
-                      key={chk.name}
-                      className={`rounded-xl border px-3 py-2 text-xs ${
-                        chk.passed
-                          ? "border-emerald-400/25 bg-emerald-950/35"
-                          : "border-red-400/35 bg-red-950/45"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between font-medium text-white">
-                        <span className="capitalize">{chk.name.replaceAll("_", " ")}</span>
-                        <span
-                          className={`font-mono text-[10px] ${
-                            chk.passed ? "text-emerald-300" : "text-red-300"
+                  {res.checks?.length > 0 && (
+                    <ul className="grid gap-2 sm:grid-cols-2">
+                      {res.checks.map((chk) => (
+                        <li
+                          key={chk.name}
+                          className={`rounded-xl border px-3 py-2 text-xs ${
+                            chk.passed
+                              ? "border-emerald-400/25 bg-emerald-950/35"
+                              : "border-red-400/35 bg-red-950/45"
                           }`}
                         >
-                          {chk.passed ? "PASS" : "FAIL"}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-neutral-300">{chk.reason}</p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
+                          <div className="flex items-center justify-between font-medium text-white">
+                            <span className="capitalize">{chk.name.replaceAll("_", " ")}</span>
+                            <span
+                              className={`font-mono text-[10px] ${
+                                chk.passed ? "text-emerald-300" : "text-red-300"
+                              }`}
+                            >
+                              {chk.passed ? "PASS" : "FAIL"}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-neutral-300">{chk.reason}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }
 
@@ -408,7 +466,12 @@ function ChatWorkspace({ user, resetKey, onReset }) {
         className="askdb-scroll flex h-full w-full flex-col items-center justify-center overflow-y-auto bg-cover bg-center px-4 pb-16 sm:px-6"
         style={moonBgStyle}
       >
-        <div className="w-full max-w-[760px] text-center">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          className="w-full max-w-[760px] text-center"
+        >
           <h1 className="mb-7 text-[28px] font-medium tracking-tight text-white drop-shadow-sm sm:text-[32px]">
             What&apos;s on the agenda today?
           </h1>
@@ -419,7 +482,7 @@ function ChatWorkspace({ user, resetKey, onReset }) {
             loading={isBusy}
             actions={starters}
           />
-        </div>
+        </motion.div>
       </div>
     );
   }
@@ -434,11 +497,16 @@ function ChatWorkspace({ user, resetKey, onReset }) {
         <div className="mx-auto w-full max-w-[760px] space-y-6">
           {turns.map((turn) => (
             <div key={turn.id} className="space-y-4">
-              <div className="flex justify-end">
+              <motion.div
+                initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="flex justify-end"
+              >
                 <p className="max-w-[80%] rounded-3xl border border-white/15 bg-black/60 px-5 py-2.5 text-[15px] leading-6 text-white backdrop-blur-md">
                   {turn.question}
                 </p>
-              </div>
+              </motion.div>
               <TurnAnswer turn={turn} onClarify={handleClarify} />
             </div>
           ))}
