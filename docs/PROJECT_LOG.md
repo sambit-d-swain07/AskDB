@@ -276,3 +276,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/components/ui/ruixen-moon-chat.js`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Refresh `http://localhost:3000/chat` and confirm the normal frosted-glass text box renders with the ChatGPT spacing around it.
+
+---
+
+## Maintenance: Cleared All Chat History Data (2026-12-25)
+
+- **What changed**: Deleted all rows from `certification_checks` (294 → 0) and `query_history` (79 → 0) in Neon `neondb`. All other tables (`users`, `products`, `customers`, `sales`, `sale_items`, `business_terms`) were left untouched.
+- **Why**: User requested deleting all chat data history.
+- **Files**: `docs/PROJECT_LOG.md` (database data operation only; no code changed).
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Refresh `http://localhost:3000/chat` — the sidebar history list is now empty.
