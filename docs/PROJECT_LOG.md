@@ -200,3 +200,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/components/ui/neural-access-login.js`, `frontend/app/login/page.js`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Refresh `http://localhost:3000/login`, move the mouse to check blob parallax, focus inputs for the slide & mercury underline glow, toggle password visibility, and sign in with a valid account.
+
+---
+
+## Safety Update: Reject Delete/Change Data Requests as Read-Only (2026-12-25)
+
+- **What changed**: Added `_WRITE_INTENT_PATTERN` in `backend/app/chat/router.py` so any request asking to delete, drop, truncate, insert, update, alter, modify, or change data immediately returns `verdict: "rejected"` with `"AskDB is read-only. You cannot delete, insert, update, or modify data."` without calling Gemini. Every attempt is still saved to `query_history` and `certification_checks` (`safety`, `passed: false`). All existing SQLGlot, cost, intent, and PostgreSQL read-only role checks remain unchanged. Added `test_write_or_delete_requests_rejected_as_read_only`.
+- **Why**: User asked for delete/change requests to clearly return `rejected` with `"AskDB is read-only"` instead of falling through to a clarification message.
+- **Files**: `backend/app/chat/router.py`, `backend/tests/test_history_and_terms.py`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Run `pytest -v` in `backend/` (or ask `"Delete product 1"` / `"Change the price of product 1"` in `/chat`).

@@ -79,6 +79,14 @@ def _load_business_terms(db: Session, role: str) -> list[dict[str, str]]:
     ]
 
 
+_WRITE_INTENT_PATTERN = re.compile(
+    r"\b(delete|drop|truncate|remove|erase|insert|update|alter|modify|edit|change|overwrite|reset|wipe)\b"
+    r"(?:\s+\S+){0,5}\s+"
+    r"\b(data|rows?|records?|table|tables|database|db|products?|customers?|sales?|users?|prices?|stock|entries|entry|schema|column|columns|orders?|terms?|passwords?|it)\b"
+    r"|\b(delete\s+from|drop\s+table|truncate\s+table|insert\s+into|update\s+\w+\s+set|alter\s+table|create\s+table)\b",
+    re.IGNORECASE,
+)
+
 _EMPLOYEE_RESTRICTED_PATTERN = re.compile(
     r"\b(revenue|sales?|sold|orders?|customers?|earnings?|turnover|profit)\b",
     re.IGNORECASE,
@@ -104,6 +112,28 @@ def _run_full_pipeline(
 ) -> dict:
     business_terms = _load_business_terms(db, current_user.role)
     stored_question = original_question or question
+
+    # Reject write/delete requests immediately for all roles without calling Gemini.
+    if _WRITE_INTENT_PATTERN.search(question):
+        reason = "AskDB is read-only. You cannot delete, insert, update, or modify data."
+        checks = [{"name": "safety", "passed": False, "reason": reason}]
+        history_id = _save_attempt(
+            db,
+            user_id=current_user.id,
+            question=stored_question,
+            sql="",
+            verdict="rejected",
+            checks=checks,
+        )
+        return {
+            "type": "rejected",
+            "verdict": "rejected",
+            "sql": None,
+            "explanation": reason,
+            "checks": checks,
+            "history_id": history_id,
+            "retried": False,
+        }
 
     # Reject restricted employee requests immediately instead of asking clarifying questions.
     if current_user.role == "employee" and _EMPLOYEE_RESTRICTED_PATTERN.search(question):
