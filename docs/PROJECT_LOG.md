@@ -223,3 +223,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
   - **Cause**: Root shell used `min-h-screen` instead of a locked viewport flex column (`h-screen overflow-hidden`) with `min-h-0 flex-1 overflow-y-auto` on the scrollable panes.
   - **Fix**: Locked outer shell and main column to `h-screen overflow-hidden`, kept sidebar top/bottom and main header/footer `shrink-0`, and gave both the sidebar history list and the chat message list independent `min-h-0 flex-1 overflow-y-auto` containers with dark subtle scrollbars (`.askdb-scroll`).
 - **How to test**: Run `npm run build` in `frontend/`, log in at `http://localhost:3000/login` (lands directly on `/chat`), ask multiple questions to fill the thread, and verify the sidebar history, header, and bottom prompt box stay fixed while scrolling.
+
+---
+
+## UI Update: Ruixen Moon Chat Theme in `/chat` (2026-12-25)
+
+- **What changed**: Integrated a JavaScript adaptation of `RuixenMoonChat` (`frontend/components/ui/ruixen-moon-chat.js`) into `/chat` using the moon background image, frosted-glass composer (`bg-black/60 backdrop-blur-md border border-neutral-700`), centered `AskDB AI` hero title, and rounded dark quick-action pills with role-appropriate prompts. Answer cards, tables, and the bottom-pinned prompt bar all use matching translucent dark glass over the background while keeping independent scrolling (fixed sidebar, fixed header, fixed bottom composer). Reused `lucide-react` (no extra dependencies). No backend code or APIs changed.
+- **Why**: User asked to switch the chat area to the `ruixen-moon-chat` theme.
+- **Files**: `frontend/components/ui/ruixen-moon-chat.js`, `frontend/app/chat/page.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Refresh `http://localhost:3000/chat`, verify the moon backdrop and frosted-glass composer, click a starter pill, submit a question, and verify independent scrolling with the bottom-pinned composer.

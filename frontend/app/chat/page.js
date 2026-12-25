@@ -12,27 +12,21 @@ import {
 import { downloadCsv } from "@/components/csv";
 import ResultChart from "@/components/ResultChart";
 import RoleShell from "@/components/RoleShell";
-import { PromptInput, ShimmerText } from "@/components/ui/prompt-input";
+import { ShimmerText } from "@/components/ui/prompt-input";
+import { MOON_BG_URL, RuixenMoonComposer } from "@/components/ui/ruixen-moon-chat";
 
 const ALL_ROLES = ["admin", "manager", "employee"];
 
-function getGreeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good Morning";
-  if (hour < 18) return "Good Afternoon";
-  return "Good Evening";
-}
-
 function VerdictBadge({ verdict }) {
   const styles = {
-    certified: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-    needs_clarification: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-    rejected: "border-red-500/30 bg-red-500/10 text-red-300",
+    certified: "border-emerald-400/35 bg-emerald-500/15 text-emerald-200",
+    needs_clarification: "border-amber-400/35 bg-amber-500/15 text-amber-200",
+    rejected: "border-red-400/35 bg-red-500/15 text-red-200",
   };
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
-        styles[verdict] || "border-white/15 bg-white/5 text-white/70"
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider backdrop-blur-sm ${
+        styles[verdict] || "border-white/20 bg-black/40 text-white/80"
       }`}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -52,10 +46,10 @@ function TurnAnswer({ turn, onClarify }) {
 
   if (turn.loading) {
     return (
-      <div className="space-y-1.5 py-1">
+      <div className="space-y-1.5 rounded-xl border border-neutral-700/60 bg-black/50 px-4 py-3 backdrop-blur-md">
         <ShimmerText>Thinking</ShimmerText>
         {turn.slowAi && (
-          <p className="font-mono text-[11px] text-amber-300/90">
+          <p className="font-mono text-[11px] text-amber-200/90">
             AI is taking longer than usual. Still waiting (up to 60s timeout)...
           </p>
         )}
@@ -65,7 +59,7 @@ function TurnAnswer({ turn, onClarify }) {
 
   if (turn.error) {
     return (
-      <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+      <div className="rounded-xl border border-red-400/35 bg-red-950/60 px-4 py-3 text-sm text-red-100 backdrop-blur-md">
         {turn.error}
       </div>
     );
@@ -75,12 +69,12 @@ function TurnAnswer({ turn, onClarify }) {
   if (!res) return null;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 rounded-2xl border border-neutral-700/70 bg-black/55 p-4 backdrop-blur-md sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <VerdictBadge verdict={res.verdict} />
           {res.retried && (
-            <span className="font-mono text-[10px] uppercase text-white/45">
+            <span className="font-mono text-[10px] uppercase text-neutral-300">
               Retried once after schema fix
             </span>
           )}
@@ -89,7 +83,7 @@ function TurnAnswer({ turn, onClarify }) {
           <button
             type="button"
             onClick={() => downloadCsv(res.columns, res.rows)}
-            className="rounded-full border border-white/15 bg-white/5 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-[#e0e0e0] transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
+            className="rounded-full border border-neutral-600 bg-black/40 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-neutral-200 transition-colors hover:bg-neutral-800 hover:text-white"
           >
             Export CSV
           </button>
@@ -97,7 +91,7 @@ function TurnAnswer({ turn, onClarify }) {
       </div>
 
       {res.explanation && (
-        <p className="text-[15px] leading-relaxed text-[#e0e0e0]">{res.explanation}</p>
+        <p className="text-[15px] leading-relaxed text-neutral-100">{res.explanation}</p>
       )}
 
       {res.verdict === "needs_clarification" && res.options?.length > 0 && (
@@ -107,7 +101,7 @@ function TurnAnswer({ turn, onClarify }) {
               key={opt}
               type="button"
               onClick={() => onClarify(res.history_id, turn.question, opt)}
-              className="rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white hover:text-[#050505]"
+              className="rounded-full border border-neutral-500/80 bg-black/50 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white hover:text-black"
             >
               {opt}
             </button>
@@ -119,25 +113,25 @@ function TurnAnswer({ turn, onClarify }) {
         <>
           <ResultChart columns={res.columns} rows={res.rows} />
 
-          <div className="rounded-2xl border border-white/10 bg-[#0e0e10] p-4">
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-white/50">
+          <div className="rounded-xl border border-neutral-700/70 bg-black/50 p-4">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-300">
               <span className="font-semibold text-white">
                 Results ({res.row_count} {res.row_count === 1 ? "row" : "rows"})
               </span>
               {res.truncated && (
-                <span className="font-mono text-[10px] text-amber-300">
+                <span className="font-mono text-[10px] text-amber-200">
                   Showing first 200 rows (truncated).
                 </span>
               )}
             </div>
 
             {res.rows?.length === 0 ? (
-              <p className="text-sm text-white/50">Query returned 0 rows.</p>
+              <p className="text-sm text-neutral-300">Query returned 0 rows.</p>
             ) : (
               <div className="askdb-scroll overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-white/45">
+                    <tr className="border-b border-neutral-700/80 font-mono text-[11px] uppercase tracking-wider text-neutral-400">
                       {res.columns.map((col) => (
                         <th key={col} className="whitespace-nowrap px-3 py-2 font-medium">
                           {col}
@@ -149,10 +143,10 @@ function TurnAnswer({ turn, onClarify }) {
                     {res.rows.map((row, idx) => (
                       <tr
                         key={idx}
-                        className="border-b border-white/5 last:border-0 hover:bg-white/5"
+                        className="border-b border-neutral-800/70 last:border-0 hover:bg-white/5"
                       >
                         {res.columns.map((col) => (
-                          <td key={col} className="whitespace-nowrap px-3 py-2 text-[#e0e0e0]">
+                          <td key={col} className="whitespace-nowrap px-3 py-2 text-neutral-100">
                             {formatCell(row[col])}
                           </td>
                         ))}
@@ -171,7 +165,7 @@ function TurnAnswer({ turn, onClarify }) {
           <button
             type="button"
             onClick={() => setShowSql((v) => !v)}
-            className="font-mono text-[11px] uppercase tracking-wider text-white/55 transition-colors hover:text-white"
+            className="font-mono text-[11px] uppercase tracking-wider text-neutral-300 transition-colors hover:text-white"
           >
             {showSql ? "Hide SQL & checks" : "Show SQL & checks"}
           </button>
@@ -179,7 +173,7 @@ function TurnAnswer({ turn, onClarify }) {
           {showSql && (
             <div className="mt-2 space-y-3">
               {res.sql && (
-                <pre className="askdb-scroll overflow-x-auto rounded-xl border border-white/10 bg-[#0e0e10] p-3 font-mono text-xs text-[#e0e0e0]">
+                <pre className="askdb-scroll overflow-x-auto rounded-xl border border-neutral-700/80 bg-black/60 p-3 font-mono text-xs text-neutral-100">
                   {res.sql}
                 </pre>
               )}
@@ -191,8 +185,8 @@ function TurnAnswer({ turn, onClarify }) {
                       key={chk.name}
                       className={`rounded-xl border px-3 py-2 text-xs ${
                         chk.passed
-                          ? "border-emerald-500/25 bg-emerald-500/5"
-                          : "border-red-500/30 bg-red-500/10"
+                          ? "border-emerald-400/25 bg-emerald-950/35"
+                          : "border-red-400/35 bg-red-950/45"
                       }`}
                     >
                       <div className="flex items-center justify-between font-medium text-white">
@@ -205,7 +199,7 @@ function TurnAnswer({ turn, onClarify }) {
                           {chk.passed ? "PASS" : "FAIL"}
                         </span>
                       </div>
-                      <p className="mt-1 text-white/55">{chk.reason}</p>
+                      <p className="mt-1 text-neutral-300">{chk.reason}</p>
                     </li>
                   ))}
                 </ul>
@@ -221,13 +215,8 @@ function TurnAnswer({ turn, onClarify }) {
 function ChatWorkspace({ user, resetKey, onReset }) {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState([]);
-  const [greeting, setGreeting] = useState("Welcome");
   const bottomRef = useRef(null);
   const nextIdRef = useRef(1);
-
-  useEffect(() => {
-    setGreeting(getGreeting());
-  }, []);
 
   useEffect(() => {
     if (resetKey > 0) {
@@ -248,44 +237,44 @@ function ChatWorkspace({ user, resetKey, onReset }) {
           {
             label: "All products",
             prompt: "Show all products",
-            icon: <Package className="h-3.5 w-3.5 text-[#e0e0e0]" />,
+            icon: <Package className="h-4 w-4" />,
           },
           {
             label: "Low stock",
             prompt: "Which products have stock quantity less than 30?",
-            icon: <Boxes className="h-3.5 w-3.5 text-[#e0e0e0]" />,
+            icon: <Boxes className="h-4 w-4" />,
           },
           {
             label: "By category",
             prompt: "How many products are in each category?",
-            icon: <BarChart3 className="h-3.5 w-3.5 text-[#e0e0e0]" />,
+            icon: <BarChart3 className="h-4 w-4" />,
           },
         ]
       : [
           {
             label: "Monthly revenue",
             prompt: "Show monthly revenue",
-            icon: <TrendingUp className="h-3.5 w-3.5 text-[#e0e0e0]" />,
+            icon: <TrendingUp className="h-4 w-4" />,
           },
           {
             label: "Top products",
             prompt: "Show the top 5 products by total revenue",
-            icon: <BarChart3 className="h-3.5 w-3.5 text-[#e0e0e0]" />,
+            icon: <BarChart3 className="h-4 w-4" />,
           },
           {
             label: "Best customers",
             prompt: "Show the top 5 customers by total revenue",
-            icon: <Users className="h-3.5 w-3.5 text-[#e0e0e0]" />,
+            icon: <Users className="h-4 w-4" />,
           },
           {
             label: "All products",
             prompt: "Show all products",
-            icon: <Package className="h-3.5 w-3.5 text-[#e0e0e0]" />,
+            icon: <Package className="h-4 w-4" />,
           },
           {
             label: "Clarify demo",
             prompt: "Show the best products",
-            icon: <Sparkles className="h-3.5 w-3.5 text-[#e0e0e0]" />,
+            icon: <Sparkles className="h-4 w-4" />,
           },
         ];
 
@@ -356,27 +345,31 @@ function ChatWorkspace({ user, resetKey, onReset }) {
     );
   }
 
-  const firstName = (user.name || "there").split(" ")[0];
+  const moonBgStyle = {
+    backgroundImage: `linear-gradient(to bottom, rgba(0,0,0,0.28), rgba(0,0,0,0.48)), url('${MOON_BG_URL}')`,
+  };
 
   if (turns.length === 0) {
     return (
-      <div className="askdb-scroll flex h-full flex-col items-center justify-center overflow-y-auto px-4 py-8 sm:px-8">
-        <div className="askdb-orb mb-6" />
-        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.28em] text-white/45">
-          AskDB · Neural SQL
-        </p>
-        <h1 className="text-center text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
-          {greeting}, {firstName}
-          <span className="mt-1 block text-[#e0e0e0]">
-            How Can I Assist You Today?
-          </span>
-        </h1>
-        <div className="mt-8 w-full">
-          <PromptInput
+      <div
+        className="askdb-scroll flex h-full w-full flex-col items-center overflow-y-auto bg-cover bg-center px-4 py-8 sm:px-8"
+        style={moonBgStyle}
+      >
+        <div className="flex flex-1 flex-col items-center justify-center text-center">
+          <h1 className="text-4xl font-semibold text-white drop-shadow-sm">
+            AskDB AI
+          </h1>
+          <p className="mt-2 text-neutral-200">
+            Ask business questions in English — certified, read-only SQL below.
+          </p>
+        </div>
+
+        <div className="mb-[12vh] w-full">
+          <RuixenMoonComposer
             value={question}
             onChange={setQuestion}
             onSubmit={handleSubmit}
-            status={isBusy ? "submitting" : "idle"}
+            loading={isBusy}
             actions={starters}
           />
         </div>
@@ -385,14 +378,17 @@ function ChatWorkspace({ user, resetKey, onReset }) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+    <div
+      className="flex h-full min-h-0 flex-col overflow-hidden bg-cover bg-center"
+      style={moonBgStyle}
+    >
       {/* Independently scrolling conversation thread */}
       <div className="askdb-scroll min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
-        <div className="mx-auto w-full max-w-3xl space-y-8">
+        <div className="mx-auto w-full max-w-3xl space-y-6">
           {turns.map((turn) => (
-            <div key={turn.id} className="space-y-4">
+            <div key={turn.id} className="space-y-3">
               <div className="flex justify-end">
-                <p className="max-w-[85%] rounded-2xl border border-white/10 bg-[#141417] px-4 py-2.5 text-[15px] leading-6 text-white">
+                <p className="max-w-[85%] rounded-2xl border border-neutral-600/70 bg-black/65 px-4 py-2.5 text-sm leading-6 text-white backdrop-blur-md">
                   {turn.question}
                 </p>
               </div>
@@ -403,14 +399,14 @@ function ChatWorkspace({ user, resetKey, onReset }) {
         </div>
       </div>
 
-      {/* Fixed bottom prompt input footer */}
-      <div className="shrink-0 border-t border-white/10 bg-[#050505]/95 px-4 pb-5 pt-4 backdrop-blur-sm sm:px-8">
-        <PromptInput
+      {/* Fixed bottom frosted-glass prompt input footer */}
+      <div className="shrink-0 border-t border-white/10 bg-black/45 px-4 pb-5 pt-4 backdrop-blur-md sm:px-8">
+        <RuixenMoonComposer
           value={question}
           onChange={setQuestion}
           onSubmit={handleSubmit}
           onNewChat={onReset}
-          status={isBusy ? "submitting" : "idle"}
+          loading={isBusy}
           placeholder="Ask a follow-up question..."
           compact
         />
