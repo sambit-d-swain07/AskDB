@@ -150,3 +150,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/package.json`, `frontend/package-lock.json`, `frontend/components/ui/textarea.js`, `frontend/components/ui/v0-ai-chat.js`, `frontend/app/chat/page.js`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Run `npm run build` in `frontend/`, start backend (`8001`) and frontend (`3000`), open `/chat`, type multi-line text to confirm auto-resize, click a starter pill, press Enter or click the arrow button to ask a question, and verify `New Chat` clears the workspace.
+
+---
+
+## UI Fix: Full-Viewport Border-Free Layout (2026-12-25)
+
+- **What changed**: Removed the outer padding, `max-w-[1440px]`, rounded frame, outer border, and shadow from `RoleShell.js` so the sidebar and main workspace stretch edge-to-edge across the entire browser window. Widened non-full-bleed page content from `max-w-5xl` to `max-w-6xl`.
+- **Why**: User reported the layout looked compact with an outer border on a wide screen.
+- **Files**: `frontend/components/RoleShell.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Refresh `http://localhost:3000/chat` (Next.js dev server hot-reloads) and verify there is no outer frame/border around the app.

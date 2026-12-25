@@ -290,82 +290,80 @@ export default function RoleShell({
   );
 
   return (
-    <div className="min-h-screen bg-[#f5f6fa] p-0 sm:p-2.5 lg:p-3">
-      <div className="mx-auto flex min-h-screen max-w-[1440px] overflow-hidden bg-white sm:min-h-[calc(100vh-1.5rem)] sm:rounded-[22px] sm:border sm:border-[#e6e8f2] sm:shadow-[0_12px_40px_-20px_rgba(24,27,37,0.12)]">
-        {/* Desktop Sidebar */}
-        <aside className="hidden w-64 shrink-0 border-r border-[#e8eaf2] lg:block">
-          {sidebarContent}
-        </aside>
+    <div className="flex min-h-screen w-full bg-white">
+      {/* Desktop Sidebar */}
+      <aside className="hidden w-64 shrink-0 border-r border-[#e8eaf2] lg:block">
+        {sidebarContent}
+      </aside>
 
-        {/* Mobile Drawer */}
-        {drawerOpen && (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
-            <div
-              className="fixed inset-0 bg-black/20 backdrop-blur-[1px]"
-              onClick={() => setDrawerOpen(false)}
-            />
-            <aside className="relative z-10 h-full w-64 border-r border-[#e8eaf2] bg-[#fafafd] shadow-xl">
-              {sidebarContent}
-            </aside>
-          </div>
-        )}
+      {/* Mobile Drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-black/20 backdrop-blur-[1px]"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside className="relative z-10 h-full w-64 border-r border-[#e8eaf2] bg-[#fafafd] shadow-xl">
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
 
-        {/* Main Workspace */}
-        <div className="flex min-w-0 flex-1 flex-col bg-white">
-          <header className="flex items-center justify-between gap-3 border-b border-[#f0f1f6] px-4 py-3 sm:px-6">
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                className="rounded-lg border border-[#e6e8f2] px-2 py-1 text-sm text-[#4b5563] hover:bg-[#f5f6fa] lg:hidden"
-                aria-label="Open menu"
-              >
-                ☰
-              </button>
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#e6e8f2] bg-[#fafafd] px-3 py-1.5 text-xs font-medium text-[#181b25]">
-                <span className="h-2 w-2 rounded-full bg-[#5b6ef5]" />
-                <span>AskDB Certified SQL</span>
-                <span className="rounded-full bg-[#eef0ff] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#4a5be0]">
-                  {user.role}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={handleNewChat}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#111319] px-3.5 py-1.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#232734]"
-              >
-                <span>+</span>
-                <span>New Chat</span>
-              </button>
-              <span
-                className="hidden h-8 w-8 items-center justify-center rounded-full bg-[#eef0ff] text-xs font-semibold text-[#5b6ef5] sm:inline-flex"
-                title={`${user.name} (${user.role})`}
-              >
-                {initials}
+      {/* Main Workspace */}
+      <div className="flex min-w-0 flex-1 flex-col bg-white">
+        <header className="flex items-center justify-between gap-3 border-b border-[#f0f1f6] px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="rounded-lg border border-[#e6e8f2] px-2 py-1 text-sm text-[#4b5563] hover:bg-[#f5f6fa] lg:hidden"
+              aria-label="Open menu"
+            >
+              ☰
+            </button>
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#e6e8f2] bg-[#fafafd] px-3 py-1.5 text-xs font-medium text-[#181b25]">
+              <span className="h-2 w-2 rounded-full bg-[#5b6ef5]" />
+              <span>AskDB Certified SQL</span>
+              <span className="rounded-full bg-[#eef0ff] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#4a5be0]">
+                {user.role}
               </span>
             </div>
-          </header>
+          </div>
 
-          <main
-            className={
-              fullBleed
-                ? "flex-1 px-4 py-6 sm:px-8 sm:py-8"
-                : "mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-8"
-            }
-          >
-            {title && !fullBleed && (
-              <h1 className="text-2xl font-semibold tracking-tight text-[#181b25]">
-                {title}
-              </h1>
-            )}
-            <div className={title && !fullBleed ? "mt-6" : ""}>
-              {typeof children === "function" ? children(user) : children}
-            </div>
-          </main>
-        </div>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleNewChat}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#111319] px-3.5 py-1.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#232734]"
+            >
+              <span>+</span>
+              <span>New Chat</span>
+            </button>
+            <span
+              className="hidden h-8 w-8 items-center justify-center rounded-full bg-[#eef0ff] text-xs font-semibold text-[#5b6ef5] sm:inline-flex"
+              title={`${user.name} (${user.role})`}
+            >
+              {initials}
+            </span>
+          </div>
+        </header>
+
+        <main
+          className={
+            fullBleed
+              ? "flex-1 px-4 py-6 sm:px-8 sm:py-8"
+              : "mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8"
+          }
+        >
+          {title && !fullBleed && (
+            <h1 className="text-2xl font-semibold tracking-tight text-[#181b25]">
+              {title}
+            </h1>
+          )}
+          <div className={title && !fullBleed ? "mt-6" : ""}>
+            {typeof children === "function" ? children(user) : children}
+          </div>
+        </main>
       </div>
     </div>
   );
