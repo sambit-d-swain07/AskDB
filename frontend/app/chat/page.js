@@ -12,7 +12,7 @@ import {
 import { downloadCsv } from "@/components/csv";
 import ResultChart from "@/components/ResultChart";
 import RoleShell from "@/components/RoleShell";
-import { AskDBChatComposer } from "@/components/ui/v0-ai-chat";
+import { PromptInput, ShimmerText } from "@/components/ui/prompt-input";
 
 const ALL_ROLES = ["admin", "manager", "employee"];
 
@@ -47,259 +47,145 @@ function formatCell(val) {
   return String(val);
 }
 
-function ChatWorkspace({ user, resetKey, onReset }) {
-  const [question, setQuestion] = useState("");
-  const [lastQuestion, setLastQuestion] = useState("");
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [slowAi, setSlowAi] = useState(false);
-  const [showSql, setShowSql] = useState(true);
-  const [greeting, setGreeting] = useState("Welcome");
-  const slowTimerRef = useRef(null);
+function TurnAnswer({ turn, onClarify }) {
+  const [showSql, setShowSql] = useState(false);
 
-  useEffect(() => {
-    setGreeting(getGreeting());
-  }, []);
-
-  useEffect(() => {
-    if (resetKey > 0) {
-      setQuestion("");
-      setLastQuestion("");
-      setResult(null);
-      setError(null);
-    }
-  }, [resetKey]);
-
-  const starters =
-    user.role === "employee"
-      ? [
-          {
-            label: "All products",
-            prompt: "Show all products",
-            icon: <Package className="h-4 w-4" />,
-          },
-          {
-            label: "Low stock",
-            prompt: "Which products have stock quantity less than 30?",
-            icon: <Boxes className="h-4 w-4" />,
-          },
-          {
-            label: "By category",
-            prompt: "How many products are in each category?",
-            icon: <BarChart3 className="h-4 w-4" />,
-          },
-        ]
-      : [
-          {
-            label: "Monthly revenue",
-            prompt: "Show monthly revenue",
-            icon: <TrendingUp className="h-4 w-4" />,
-          },
-          {
-            label: "Top products",
-            prompt: "Show the top 5 products by total revenue",
-            icon: <BarChart3 className="h-4 w-4" />,
-          },
-          {
-            label: "Best customers",
-            prompt: "Show the top 5 customers by total revenue",
-            icon: <Users className="h-4 w-4" />,
-          },
-          {
-            label: "All products",
-            prompt: "Show all products",
-            icon: <Package className="h-4 w-4" />,
-          },
-          {
-            label: "Clarify demo",
-            prompt: "Show the best products",
-            icon: <Sparkles className="h-4 w-4" />,
-          },
-        ];
-
-  useEffect(() => {
-    return () => {
-      if (slowTimerRef.current) clearTimeout(slowTimerRef.current);
-    };
-  }, []);
-
-  async function runRequest(url, body, displayQuestion) {
-    setError(null);
-    setLoading(true);
-    setSlowAi(false);
-    if (displayQuestion) setLastQuestion(displayQuestion);
-    if (slowTimerRef.current) clearTimeout(slowTimerRef.current);
-    slowTimerRef.current = setTimeout(() => setSlowAi(true), 6000);
-
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(body),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.detail || `Request failed (HTTP ${res.status}).`);
-        return;
-      }
-      setResult(data);
-    } catch {
-      setError("Could not reach the backend server.");
-    } finally {
-      if (slowTimerRef.current) clearTimeout(slowTimerRef.current);
-      setLoading(false);
-      setSlowAi(false);
-    }
-  }
-
-  function handleSubmit() {
-    const trimmed = question.trim();
-    if (!trimmed || loading) return;
-    runRequest("/api/chat/ask", { question: trimmed }, trimmed);
-  }
-
-  function handleClarify(choice) {
-    if (!result?.history_id) return;
-    runRequest(
-      "/api/chat/clarify",
-      { history_id: result.history_id, choice },
-      `${lastQuestion} — ${choice}`
-    );
-  }
-
-  const firstName = (user.name || "there").split(" ")[0];
-  const isEmpty = !loading && !error && !result;
-
-  const composer = (
-    <AskDBChatComposer
-      value={question}
-      onChange={setQuestion}
-      onSubmit={handleSubmit}
-      onNewChat={onReset}
-      loading={loading}
-      actions={starters}
-      placeholder="Ask AskDB a business question..."
-    />
-  );
-
-  if (isEmpty) {
+  if (turn.loading) {
     return (
-      <div className="flex min-h-[calc(100vh-11rem)] flex-col items-center justify-center px-2 py-8">
-        <div className="askdb-orb mb-6" />
-        <h1 className="text-center text-2xl font-semibold tracking-tight text-[#181b25] sm:text-3xl">
-          {greeting}, {firstName}
-          <span className="mt-1 block">
-            How Can I <span className="text-[#5b6ef5]">Assist You Today?</span>
-          </span>
-        </h1>
-        <div className="mt-8 w-full">{composer}</div>
+      <div className="space-y-1.5 py-1">
+        <ShimmerText>Thinking</ShimmerText>
+        {turn.slowAi && (
+          <p className="text-xs text-amber-700">
+            AI is taking a bit longer than usual. Still waiting (up to 60s timeout)...
+          </p>
+        )}
       </div>
     );
   }
 
+  if (turn.error) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        {turn.error}
+      </div>
+    );
+  }
+
+  const res = turn.result;
+  if (!res) return null;
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-8">
-      {composer}
-
-      {lastQuestion && (
-        <div className="flex justify-end">
-          <div className="max-w-xl rounded-2xl rounded-br-md bg-[#eef0ff] px-4 py-2.5 text-sm text-[#273287]">
-            {lastQuestion}
-          </div>
-        </div>
-      )}
-
-      {loading && (
-        <div className="rounded-2xl border border-[#e6e8f2] bg-white p-6 text-sm text-[#4b5563] shadow-xs">
-          <div className="flex items-center gap-3">
-            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#5b6ef5]" />
-            <p className="font-medium">Generating SQL and running certification checks...</p>
-          </div>
-          {slowAi && (
-            <p className="mt-2 text-xs text-amber-700">
-              AI is taking a bit longer than usual. Still waiting (up to 60s timeout)...
-            </p>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <VerdictBadge verdict={res.verdict} />
+          {res.retried && (
+            <span className="text-xs text-[#6b7280]">Retried once after schema fix</span>
           )}
         </div>
+        {res.type === "result" && res.rows?.length > 0 && (
+          <button
+            type="button"
+            onClick={() => downloadCsv(res.columns, res.rows)}
+            className="rounded-full border border-[#e6e8f2] bg-white px-3 py-1 text-xs font-medium text-[#4b5563] transition-colors hover:border-[#cfd5f5] hover:bg-[#eef0ff] hover:text-[#3c4fd6]"
+          >
+            Export CSV
+          </button>
+        )}
+      </div>
+
+      {res.explanation && (
+        <p className="text-[15px] leading-relaxed text-[#181b25]">{res.explanation}</p>
       )}
 
-      {!loading && error && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          {error}
+      {res.verdict === "needs_clarification" && res.options?.length > 0 && (
+        <div className="flex flex-wrap gap-2 pt-1">
+          {res.options.map((opt) => (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => onClarify(res.history_id, turn.question, opt)}
+              className="rounded-full border border-[#cfd5f5] bg-[#eef0ff] px-3.5 py-1.5 text-xs font-medium text-[#3c4fd6] transition-colors hover:bg-[#e1e5ff]"
+            >
+              {opt}
+            </button>
+          ))}
         </div>
       )}
 
-      {!loading && result && (
-        <section className="space-y-4">
-          <div className="rounded-2xl border border-[#e6e8f2] bg-white p-5 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <VerdictBadge verdict={result.verdict} />
-                {result.retried && (
-                  <span className="text-xs text-[#6b7280]">Retried once after schema fix</span>
-                )}
-              </div>
-              {result.type === "result" && result.rows?.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => downloadCsv(result.columns, result.rows)}
-                  className="rounded-lg border border-[#e6e8f2] bg-[#fafafd] px-3 py-1.5 text-xs font-medium text-[#181b25] hover:bg-[#eef0ff] hover:text-[#3c4fd6]"
-                >
-                  Export CSV
-                </button>
+      {res.type === "result" && (
+        <>
+          <ResultChart columns={res.columns} rows={res.rows} />
+
+          <div className="rounded-2xl border border-[#e6e8f2] bg-white p-4 shadow-2xs">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6b7280]">
+              <span className="font-semibold text-[#181b25]">
+                Results ({res.row_count} {res.row_count === 1 ? "row" : "rows"})
+              </span>
+              {res.truncated && (
+                <span className="text-amber-700">Showing first 200 rows (truncated).</span>
               )}
             </div>
 
-            {result.explanation && (
-              <p className="mt-3 text-sm leading-relaxed text-[#374151]">
-                {result.explanation}
-              </p>
-            )}
-
-            {result.verdict === "needs_clarification" && result.options?.length > 0 && (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {result.options.map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => handleClarify(opt)}
-                    className="rounded-full border border-amber-300 bg-amber-50 px-3.5 py-1.5 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100"
-                  >
-                    {opt}
-                  </button>
-                ))}
+            {res.rows?.length === 0 ? (
+              <p className="text-sm text-[#6b7280]">Query returned 0 rows.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-[#e8eaf2] text-xs text-[#6b7280]">
+                      {res.columns.map((col) => (
+                        <th key={col} className="whitespace-nowrap px-3 py-2 font-medium">
+                          {col}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {res.rows.map((row, idx) => (
+                      <tr
+                        key={idx}
+                        className="border-b border-[#f3f4f8] last:border-0 hover:bg-[#fafafd]"
+                      >
+                        {res.columns.map((col) => (
+                          <td key={col} className="whitespace-nowrap px-3 py-2 text-[#1f2937]">
+                            {formatCell(row[col])}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
+          </div>
+        </>
+      )}
 
-            {result.sql && (
-              <div className="mt-4">
-                <button
-                  type="button"
-                  onClick={() => setShowSql((v) => !v)}
-                  className="text-xs font-medium text-[#5b6ef5] hover:underline"
-                >
-                  {showSql ? "Hide SQL" : "Show SQL"}
-                </button>
-                {showSql && (
-                  <pre className="mt-2 overflow-x-auto rounded-xl border border-[#e6e8f2] bg-[#fafafd] p-3 font-mono text-xs text-[#1f2937]">
-                    {result.sql}
-                  </pre>
-                )}
-              </div>
-            )}
+      {(res.sql || res.checks?.length > 0) && (
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => setShowSql((v) => !v)}
+            className="text-xs font-medium text-[#5b6ef5] hover:underline"
+          >
+            {showSql ? "Hide SQL & checks" : "Show SQL & checks"}
+          </button>
 
-            {result.checks?.length > 0 && (
-              <div className="mt-5">
-                <h2 className="text-[11px] font-semibold uppercase tracking-wide text-[#9ca3af]">
-                  Certification Checks
-                </h2>
-                <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {result.checks.map((chk) => (
+          {showSql && (
+            <div className="mt-2 space-y-3">
+              {res.sql && (
+                <pre className="overflow-x-auto rounded-xl border border-[#e6e8f2] bg-[#fafafd] p-3 font-mono text-xs text-[#1f2937]">
+                  {res.sql}
+                </pre>
+              )}
+
+              {res.checks?.length > 0 && (
+                <ul className="grid gap-2 sm:grid-cols-2">
+                  {res.checks.map((chk) => (
                     <li
                       key={chk.name}
-                      className={`rounded-xl border px-3 py-2.5 text-xs ${
+                      className={`rounded-xl border px-3 py-2 text-xs ${
                         chk.passed
                           ? "border-emerald-200/80 bg-emerald-50/40"
                           : "border-red-200 bg-red-50/60"
@@ -315,62 +201,207 @@ function ChatWorkspace({ user, resetKey, onReset }) {
                     </li>
                   ))}
                 </ul>
-              </div>
-            )}
-          </div>
-
-          {result.type === "result" && (
-            <>
-              <ResultChart columns={result.columns} rows={result.rows} />
-
-              <div className="rounded-2xl border border-[#e6e8f2] bg-white p-5 shadow-xs">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span className="font-semibold text-[#181b25]">
-                    Results ({result.row_count} {result.row_count === 1 ? "row" : "rows"})
-                  </span>
-                  {result.truncated && (
-                    <span className="text-xs text-amber-700">
-                      Showing first 200 rows (truncated).
-                    </span>
-                  )}
-                </div>
-
-                {result.rows?.length === 0 ? (
-                  <p className="text-sm text-[#6b7280]">Query returned 0 rows.</p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead>
-                        <tr className="border-b border-[#e8eaf2] text-xs text-[#6b7280]">
-                          {result.columns.map((col) => (
-                            <th key={col} className="whitespace-nowrap px-3 py-2 font-medium">
-                              {col}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {result.rows.map((row, idx) => (
-                          <tr
-                            key={idx}
-                            className="border-b border-[#f3f4f8] last:border-0 hover:bg-[#fafafd]"
-                          >
-                            {result.columns.map((col) => (
-                              <td key={col} className="whitespace-nowrap px-3 py-2 text-[#1f2937]">
-                                {formatCell(row[col])}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            </>
+              )}
+            </div>
           )}
-        </section>
+        </div>
       )}
+    </div>
+  );
+}
+
+function ChatWorkspace({ user, resetKey, onReset }) {
+  const [question, setQuestion] = useState("");
+  const [turns, setTurns] = useState([]);
+  const [greeting, setGreeting] = useState("Welcome");
+  const bottomRef = useRef(null);
+  const nextIdRef = useRef(1);
+
+  useEffect(() => {
+    setGreeting(getGreeting());
+  }, []);
+
+  useEffect(() => {
+    if (resetKey > 0) {
+      setQuestion("");
+      setTurns([]);
+    }
+  }, [resetKey]);
+
+  useEffect(() => {
+    if (turns.length > 0) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [turns]);
+
+  const starters =
+    user.role === "employee"
+      ? [
+          {
+            label: "All products",
+            prompt: "Show all products",
+            icon: <Package className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+          },
+          {
+            label: "Low stock",
+            prompt: "Which products have stock quantity less than 30?",
+            icon: <Boxes className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+          },
+          {
+            label: "By category",
+            prompt: "How many products are in each category?",
+            icon: <BarChart3 className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+          },
+        ]
+      : [
+          {
+            label: "Monthly revenue",
+            prompt: "Show monthly revenue",
+            icon: <TrendingUp className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+          },
+          {
+            label: "Top products",
+            prompt: "Show the top 5 products by total revenue",
+            icon: <BarChart3 className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+          },
+          {
+            label: "Best customers",
+            prompt: "Show the top 5 customers by total revenue",
+            icon: <Users className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+          },
+          {
+            label: "All products",
+            prompt: "Show all products",
+            icon: <Package className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+          },
+          {
+            label: "Clarify demo",
+            prompt: "Show the best products",
+            icon: <Sparkles className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+          },
+        ];
+
+  const isBusy = turns.some((t) => t.loading);
+
+  async function runTurn(url, body, displayQuestion) {
+    const id = nextIdRef.current++;
+    setTurns((prev) => [
+      ...prev,
+      { id, question: displayQuestion, loading: true, slowAi: false, result: null, error: null },
+    ]);
+
+    const slowTimer = setTimeout(() => {
+      setTurns((prev) =>
+        prev.map((t) => (t.id === id && t.loading ? { ...t, slowAi: true } : t))
+      );
+    }, 6000);
+
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setTurns((prev) =>
+          prev.map((t) =>
+            t.id === id
+              ? { ...t, loading: false, slowAi: false, error: data.detail || `HTTP ${res.status}` }
+              : t
+          )
+        );
+        return;
+      }
+      setTurns((prev) =>
+        prev.map((t) =>
+          t.id === id ? { ...t, loading: false, slowAi: false, result: data } : t
+        )
+      );
+    } catch {
+      setTurns((prev) =>
+        prev.map((t) =>
+          t.id === id
+            ? { ...t, loading: false, slowAi: false, error: "Could not reach the backend server." }
+            : t
+        )
+      );
+    } finally {
+      clearTimeout(slowTimer);
+    }
+  }
+
+  function handleSubmit() {
+    const trimmed = question.trim();
+    if (!trimmed || isBusy) return;
+    setQuestion("");
+    runTurn("/api/chat/ask", { question: trimmed }, trimmed);
+  }
+
+  function handleClarify(historyId, origQuestion, choice) {
+    if (!historyId || isBusy) return;
+    runTurn(
+      "/api/chat/clarify",
+      { history_id: historyId, choice },
+      `${origQuestion} — ${choice}`
+    );
+  }
+
+  const firstName = (user.name || "there").split(" ")[0];
+
+  if (turns.length === 0) {
+    return (
+      <div className="flex min-h-[calc(100vh-8rem)] flex-col items-center justify-center px-2 py-8">
+        <div className="askdb-orb mb-6" />
+        <h1 className="text-center text-2xl font-semibold tracking-tight text-[#181b25] sm:text-3xl">
+          {greeting}, {firstName}
+          <span className="mt-1 block">
+            How Can I <span className="text-[#5b6ef5]">Assist You Today?</span>
+          </span>
+        </h1>
+        <div className="mt-8 w-full">
+          <PromptInput
+            value={question}
+            onChange={setQuestion}
+            onSubmit={handleSubmit}
+            status={isBusy ? "submitting" : "idle"}
+            actions={starters}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-[calc(100vh-4.5rem)] flex-col">
+      {/* Scrollable conversation thread */}
+      <div className="mx-auto w-full max-w-3xl flex-1 space-y-8 pb-8 pt-2">
+        {turns.map((turn) => (
+          <div key={turn.id} className="space-y-4">
+            <div className="flex justify-end">
+              <p className="max-w-[85%] rounded-2xl bg-[#eef0ff] px-4 py-2.5 text-[15px] leading-6 text-[#273287]">
+                {turn.question}
+              </p>
+            </div>
+            <TurnAnswer turn={turn} onClarify={handleClarify} />
+          </div>
+        ))}
+        <div ref={bottomRef} />
+      </div>
+
+      {/* Bottom-pinned prompt input with subtle fade */}
+      <div className="sticky bottom-0 z-10 -mx-4 mt-auto bg-gradient-to-t from-white via-white to-white/0 px-4 pb-5 pt-6 sm:-mx-8 sm:px-8">
+        <PromptInput
+          value={question}
+          onChange={setQuestion}
+          onSubmit={handleSubmit}
+          onNewChat={onReset}
+          status={isBusy ? "submitting" : "idle"}
+          placeholder="Ask a follow-up question..."
+          compact
+        />
+      </div>
     </div>
   );
 }

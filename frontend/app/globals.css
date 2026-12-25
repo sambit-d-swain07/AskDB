@@ -76,3 +76,46 @@ body {
   border-radius: 20px;
   box-shadow: 0 8px 30px -12px rgba(24, 27, 37, 0.08);
 }
+
+/* chatcn-inspired surface focus ring & shimmer matched to AskDB #5b6ef5 accent */
+.askdb-prompt-surface {
+  box-shadow: 0 1px 2px rgba(24, 27, 37, 0.04), 0 6px 20px -10px rgba(91, 110, 245, 0.14);
+}
+
+.askdb-prompt-surface:focus-within {
+  border-color: #5b6ef5;
+  box-shadow: 0 0 0 3px rgba(91, 110, 245, 0.14), 0 8px 24px -10px rgba(91, 110, 245, 0.22);
+}
+
+.askdb-shimmer {
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    #6b7280 0%,
+    #6b7280 35%,
+    #5b6ef5 50%,
+    #6b7280 65%,
+    #6b7280 100%
+  );
+  background-size: 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: askdb-shimmer 1.6s linear infinite;
+}
+
+@keyframes askdb-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .askdb-shimmer {
+    animation: none;
+    color: #6b7280;
+    background-image: none;
+  }
+}

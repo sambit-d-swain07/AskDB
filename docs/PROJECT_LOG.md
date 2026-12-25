@@ -160,3 +160,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/components/RoleShell.js`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Refresh `http://localhost:3000/chat` (Next.js dev server hot-reloads) and verify there is no outer frame/border around the app.
+
+---
+
+## UI Update: Bottom-Pinned PromptInput & Unified `#5b6ef5` Palette (2026-12-25)
+
+- **What changed**: Replaced the dark `v0-ai-chat` composer with a clean light JavaScript adaptation of `chatcn`'s `PromptInput` (`frontend/components/ui/prompt-input.js`) matched to AskDB's `#5b6ef5` accent, soft `#e6e8f2` borders, `#eef0ff` tint, and `#181b25` ink. Added `askdb-shimmer` (`Thinking`) animation and focus halo in `globals.css`. Updated `/chat` so before submitting the prompt sits centered under the orb/greeting, and after submitting the conversation thread (right-aligned question bubbles + answers with verdict badge, shimmer thinking state, clarification chips, chart, table, safe CSV export, and collapsible SQL & 6 checks) scrolls above while the compact prompt input stays pinned at the bottom with a soft white fade. Supports multi-turn follow-up questions in state; `New Chat` resets back to the hero state. No extra `@base-ui/react` dependency was added (reused `lucide-react`), and no backend code or APIs changed.
+- **Why**: User asked for answers and the prompt box position to follow the `chatcn` Prompt Input layout and match the website's accent color consistently.
+- **Files**: `frontend/components/ui/prompt-input.js`, `frontend/app/globals.css`, `frontend/app/chat/page.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Run `npm run build` in `frontend/`, open `http://localhost:3000/chat`, ask a question, verify the conversation scrolls above the bottom-pinned prompt input with shimmer `Thinking`, and test follow-up questions, clarification buttons, SQL & checks toggle, CSV export, and `New Chat`.
