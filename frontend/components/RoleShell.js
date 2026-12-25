@@ -173,8 +173,6 @@ export default function RoleShell({
 
   const navItems = [
     { href: "/chat", label: "Ask", icon: "ask" },
-    { href: roleHome(user.role), label: "Home", icon: "home" },
-    { href: "/history", label: "History", icon: "history" },
     ...(user.role === "admin"
       ? [
           { href: "/admin/users", label: "Users", icon: "users" },

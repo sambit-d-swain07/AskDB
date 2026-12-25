@@ -246,3 +246,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
   - **Cause**: Sidebar links pointed to `/history` and there was no endpoint/route parameter to re-open a saved query in `/chat`.
   - **Fix**: Added `POST /api/history/{history_id}/rerun` and wired `/chat?history=<id>`.
 - **How to test**: Run `pytest tests/test_history_and_terms.py -v` in `backend/`, `npm run build` in `frontend/`, then click any past query in the left sidebar or **Open in chat →** on `/history`.
+
+---
+
+## UI Cleanup: Remove Redundant Home and History Sidebar Buttons (2026-12-25)
+
+- **What changed**: Removed the `Home` and `History` nav links from `RoleShell.js` sidebar so the sidebar stays clean (`Ask`, recent clickable chats, and admin-only `Users`/`Terms`). Existing `/dashboard/*` and `/history` routes remain intact if visited directly.
+- **Why**: User found the `Home` and `History` sidebar buttons redundant since login lands directly on `/chat` and past chats are clickable right in the sidebar.
+- **Files**: `frontend/components/RoleShell.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Refresh `http://localhost:3000/chat` and confirm `Home` and `History` are gone from the left sidebar.
