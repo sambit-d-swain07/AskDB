@@ -22,7 +22,7 @@ export default function RootLayout({ children }) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#f5f6fa] text-[#181b25]">{children}</body>
+      <body className="h-full bg-[#050505] text-white">{children}</body>
     </html>
   );
 }

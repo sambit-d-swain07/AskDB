@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { roleHome } from "@/components/RoleShell";
 import { NeuralAccessLogin } from "@/components/ui/neural-access-login";
 
 export default function LoginPage() {
@@ -28,7 +27,7 @@ export default function LoginPage() {
         setError(data.detail || "Invalid email or password.");
         return;
       }
-      router.replace(roleHome(data.role));
+      router.replace("/chat");
     } catch {
       setError("Could not reach the server. Please try again.");
     } finally {

@@ -210,3 +210,16 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `backend/app/chat/router.py`, `backend/tests/test_history_and_terms.py`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Run `pytest -v` in `backend/` (or ask `"Delete product 1"` / `"Change the price of product 1"` in `/chat`).
+
+---
+
+## UI Update: Mercury Dark Theme, Independent Scroll & Login → `/chat` (2026-12-25)
+
+- **What changed**: Applied the login page's Mercury dark color theme (`#050505`, `#09090b`, `#0e0e10`, `#141417`, `#e0e0e0`, `#ffffff`, `rgba(255,255,255,0.5)` dimmed mono) across `layout.js`, `globals.css`, `RoleShell.js`, `prompt-input.js`, `ResultChart.js`, and `/chat`. Fixed layout scrolling by locking the root shell to `h-screen overflow-hidden`: the sidebar header/search/nav and bottom profile card stay fixed while only its history list scrolls (`overflow-y-auto`); the top header stays fixed; in `/chat`, only the conversation thread scrolls while the bottom prompt input footer stays fixed. Updated `/login` and `/` to land directly on `/chat` (New Chat) after login.
+- **Why**: User asked to copy the login page color theme into the chat area, stop the sidebar/header/footer from scrolling with chat messages, and open New Chat right after logging in.
+- **Files**: `frontend/app/layout.js`, `frontend/app/globals.css`, `frontend/components/RoleShell.js`, `frontend/components/ui/prompt-input.js`, `frontend/components/ResultChart.js`, `frontend/app/chat/page.js`, `frontend/app/login/page.js`, `frontend/app/page.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**:
+  - **Bug**: Scrolling a long chat also scrolled the sidebar history, top header, and bottom prompt input.
+  - **Cause**: Root shell used `min-h-screen` instead of a locked viewport flex column (`h-screen overflow-hidden`) with `min-h-0 flex-1 overflow-y-auto` on the scrollable panes.
+  - **Fix**: Locked outer shell and main column to `h-screen overflow-hidden`, kept sidebar top/bottom and main header/footer `shrink-0`, and gave both the sidebar history list and the chat message list independent `min-h-0 flex-1 overflow-y-auto` containers with dark subtle scrollbars (`.askdb-scroll`).
+- **How to test**: Run `npm run build` in `frontend/`, log in at `http://localhost:3000/login` (lands directly on `/chat`), ask multiple questions to fill the thread, and verify the sidebar history, header, and bottom prompt box stay fixed while scrolling.

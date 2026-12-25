@@ -12,7 +12,7 @@ export function roleHome(role) {
 
 function BrandMark() {
   return (
-    <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#5b6ef5] text-white shadow-sm">
+    <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-white text-[#050505] shadow-sm">
       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
         <path strokeLinecap="round" strokeLinejoin="round" d="M4 7c0-1.66 3.58-3 8-3s8 1.34 8 3-3.58 3-8 3-8-1.34-8-3Z" />
         <path strokeLinecap="round" strokeLinejoin="round" d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3M4 7v10c0 1.66 3.58 3 8 3s8-1.34 8-3V7" />
@@ -121,7 +121,7 @@ export default function RoleShell({
         setUser(data);
         setLoading(false);
 
-        fetch("/api/history?limit=15", { credentials: "include" })
+        fetch("/api/history?limit=25", { credentials: "include" })
           .then((r) => (r.ok ? r.json() : []))
           .then((rows) => {
             if (active && Array.isArray(rows)) setRecent(rows);
@@ -153,12 +153,12 @@ export default function RoleShell({
     const list = q
       ? recent.filter((item) => item.question.toLowerCase().includes(q))
       : recent;
-    return groupHistory(list.slice(0, 12), nowMs);
+    return groupHistory(list.slice(0, 20), nowMs);
   }, [recent, search, nowMs]);
 
   if (loading || !user) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f5f6fa] text-sm text-[#6b7280]">
+      <main className="flex h-screen items-center justify-center bg-[#050505] font-mono text-xs uppercase tracking-widest text-white/50">
         Checking session...
       </main>
     );
@@ -172,8 +172,8 @@ export default function RoleShell({
     .toUpperCase();
 
   const navItems = [
+    { href: "/chat", label: "Ask", icon: "ask" },
     { href: roleHome(user.role), label: "Home", icon: "home" },
-    { href: "/chat", label: "Explore", icon: "ask" },
     { href: "/history", label: "History", icon: "history" },
     ...(user.role === "admin"
       ? [
@@ -184,77 +184,83 @@ export default function RoleShell({
   ];
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#fafafd] px-3.5 py-4">
-      <div className="flex items-center justify-between px-1.5">
-        <Link
-          href={roleHome(user.role)}
-          className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-[#181b25]"
-        >
-          <BrandMark />
-          <span>AskDB</span>
-        </Link>
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(false)}
-          className="rounded-md p-1 text-[#6b7280] hover:bg-[#eef0f8] lg:hidden"
-          aria-label="Close menu"
-        >
-          ✕
-        </button>
-      </div>
-
-      <div className="mt-4 px-0.5">
-        <div className="flex items-center gap-2 rounded-xl border border-[#e6e8f2] bg-white px-3 py-2 text-xs text-[#6b7280] shadow-xs">
-          <svg className="h-3.5 w-3.5 shrink-0 text-[#9ca3af]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="11" cy="11" r="7" />
-            <path strokeLinecap="round" d="m20 20-3.5-3.5" />
-          </svg>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search"
-            className="w-full bg-transparent text-xs text-[#181b25] outline-none placeholder:text-[#9ca3af]"
-          />
-          <span className="rounded bg-[#f0f2ff] px-1.5 py-0.5 text-[10px] font-medium text-[#5b6ef5]">
-            ⌘K
-          </span>
+    <div className="flex h-full flex-col bg-[#09090b] px-3.5 py-4 text-white">
+      {/* Fixed top section of sidebar */}
+      <div className="shrink-0">
+        <div className="flex items-center justify-between px-1.5">
+          <Link
+            href="/chat"
+            className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-white"
+          >
+            <BrandMark />
+            <span>AskDB</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(false)}
+            className="rounded-md p-1 text-white/50 hover:bg-white/10 hover:text-white lg:hidden"
+            aria-label="Close menu"
+          >
+            ✕
+          </button>
         </div>
+
+        <div className="mt-4 px-0.5">
+          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#111114] px-3 py-2 text-xs text-white/50">
+            <svg className="h-3.5 w-3.5 shrink-0 text-white/40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="11" cy="11" r="7" />
+              <path strokeLinecap="round" d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search"
+              className="w-full bg-transparent text-xs text-white outline-none placeholder:text-white/35"
+            />
+            <span className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-[#e0e0e0]">
+              ⌘K
+            </span>
+          </div>
+        </div>
+
+        <nav className="mt-4 space-y-0.5">
+          {navItems.map((item) => {
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setDrawerOpen(false)}
+                className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors ${
+                  active
+                    ? "bg-white/10 text-white"
+                    : "text-white/55 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                <NavIcon name={item.icon} />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
       </div>
 
-      <nav className="mt-4 space-y-0.5">
-        {navItems.map((item) => {
-          const active = pathname === item.href;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setDrawerOpen(false)}
-              className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors ${
-                active
-                  ? "bg-[#eef0ff] text-[#3c4fd6]"
-                  : "text-[#4b5563] hover:bg-[#f1f2f8] hover:text-[#181b25]"
-              }`}
-            >
-              <NavIcon name={item.icon} />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="mt-5 flex-1 overflow-y-auto px-1">
+      {/* Independently scrollable history section */}
+      <div className="askdb-scroll mt-5 min-h-0 flex-1 overflow-y-auto px-1">
         {Object.entries(filteredRecent).map(([group, rows]) =>
           rows.length === 0 ? null : (
             <div key={group} className="mb-4">
-              <p className="px-2 text-[11px] font-medium text-[#9ca3af]">{group}</p>
+              <p className="px-2 font-mono text-[10px] uppercase tracking-wider text-white/35">
+                {group}
+              </p>
               <ul className="mt-1.5 space-y-0.5">
                 {rows.map((row) => (
                   <li key={row.id}>
                     <Link
                       href="/history"
                       onClick={() => setDrawerOpen(false)}
-                      className="block truncate rounded-lg px-2 py-1.5 text-xs text-[#4b5563] transition-colors hover:bg-[#f1f2f8] hover:text-[#181b25]"
+                      className="block truncate rounded-lg px-2 py-1.5 text-xs text-white/60 transition-colors hover:bg-white/5 hover:text-white"
                       title={row.question}
                     >
                       {row.question}
@@ -267,20 +273,21 @@ export default function RoleShell({
         )}
       </div>
 
-      <div className="mt-3 rounded-2xl border border-[#e6e8f2] bg-white p-2.5 shadow-xs">
+      {/* Fixed bottom profile footer of sidebar */}
+      <div className="mt-3 shrink-0 rounded-2xl border border-white/10 bg-[#111114] p-2.5">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eef0ff] text-xs font-semibold text-[#5b6ef5]">
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-xs font-semibold text-[#e0e0e0]">
             {initials}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-[#181b25]">{user.name}</p>
-            <p className="truncate text-[11px] text-[#6b7280]">{user.email}</p>
+            <p className="truncate text-xs font-semibold text-white">{user.name}</p>
+            <p className="truncate text-[11px] text-white/45">{user.email}</p>
           </div>
           <button
             type="button"
             onClick={handleLogout}
             title="Logout"
-            className="rounded-lg border border-[#e6e8f2] px-2 py-1 text-[11px] font-medium text-[#4b5563] hover:bg-[#f5f6fa] hover:text-[#181b25]"
+            className="rounded-lg border border-white/10 px-2 py-1 font-mono text-[10px] uppercase text-white/60 transition-colors hover:border-white/25 hover:bg-white/10 hover:text-white"
           >
             Out
           </button>
@@ -290,9 +297,9 @@ export default function RoleShell({
   );
 
   return (
-    <div className="flex min-h-screen w-full bg-white">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-[#e8eaf2] lg:block">
+    <div className="flex h-screen w-full overflow-hidden bg-[#050505] text-white">
+      {/* Fixed Desktop Sidebar */}
+      <aside className="hidden h-screen w-64 shrink-0 border-r border-white/10 lg:block">
         {sidebarContent}
       </aside>
 
@@ -300,31 +307,31 @@ export default function RoleShell({
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/20 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative z-10 h-full w-64 border-r border-[#e8eaf2] bg-[#fafafd] shadow-xl">
+          <aside className="relative z-10 h-full w-64 border-r border-white/10 bg-[#09090b] shadow-2xl">
             {sidebarContent}
           </aside>
         </div>
       )}
 
-      {/* Main Workspace */}
-      <div className="flex min-w-0 flex-1 flex-col bg-white">
-        <header className="flex items-center justify-between gap-3 border-b border-[#f0f1f6] px-4 py-3 sm:px-6">
+      {/* Main Column: fixed header + independently scrolling content */}
+      <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden bg-[#050505]">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#050505]/95 px-4 py-3 backdrop-blur-sm sm:px-6">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="rounded-lg border border-[#e6e8f2] px-2 py-1 text-sm text-[#4b5563] hover:bg-[#f5f6fa] lg:hidden"
+              className="rounded-lg border border-white/10 px-2 py-1 text-sm text-white/70 hover:bg-white/10 lg:hidden"
               aria-label="Open menu"
             >
               ☰
             </button>
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#e6e8f2] bg-[#fafafd] px-3 py-1.5 text-xs font-medium text-[#181b25]">
-              <span className="h-2 w-2 rounded-full bg-[#5b6ef5]" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#111114] px-3 py-1.5 text-xs font-medium text-[#e0e0e0]">
+              <span className="h-2 w-2 rounded-full bg-[#e0e0e0]" />
               <span>AskDB Certified SQL</span>
-              <span className="rounded-full bg-[#eef0ff] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#4a5be0]">
+              <span className="rounded-full border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] uppercase text-white/70">
                 {user.role}
               </span>
             </div>
@@ -334,13 +341,13 @@ export default function RoleShell({
             <button
               type="button"
               onClick={handleNewChat}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#111319] px-3.5 py-1.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#232734]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#050505] transition-colors hover:bg-[#e0e0e0]"
             >
               <span>+</span>
               <span>New Chat</span>
             </button>
             <span
-              className="hidden h-8 w-8 items-center justify-center rounded-full bg-[#eef0ff] text-xs font-semibold text-[#5b6ef5] sm:inline-flex"
+              className="hidden h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/10 text-xs font-semibold text-[#e0e0e0] sm:inline-flex"
               title={`${user.name} (${user.role})`}
             >
               {initials}
@@ -348,22 +355,24 @@ export default function RoleShell({
           </div>
         </header>
 
-        <main
-          className={
-            fullBleed
-              ? "flex-1 px-4 py-6 sm:px-8 sm:py-8"
-              : "mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8"
-          }
-        >
-          {title && !fullBleed && (
-            <h1 className="text-2xl font-semibold tracking-tight text-[#181b25]">
-              {title}
-            </h1>
-          )}
-          <div className={title && !fullBleed ? "mt-6" : ""}>
+        {fullBleed ? (
+          <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {typeof children === "function" ? children(user) : children}
-          </div>
-        </main>
+          </main>
+        ) : (
+          <main className="askdb-scroll min-h-0 flex-1 overflow-y-auto px-4 py-8 sm:px-8">
+            <div className="mx-auto w-full max-w-6xl">
+              {title && (
+                <h1 className="text-2xl font-semibold tracking-tight text-white">
+                  {title}
+                </h1>
+              )}
+              <div className={title ? "mt-6" : ""}>
+                {typeof children === "function" ? children(user) : children}
+              </div>
+            </div>
+          </main>
+        )}
       </div>
     </div>
   );

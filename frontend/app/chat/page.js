@@ -25,14 +25,14 @@ function getGreeting() {
 
 function VerdictBadge({ verdict }) {
   const styles = {
-    certified: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    needs_clarification: "border-amber-200 bg-amber-50 text-amber-800",
-    rejected: "border-red-200 bg-red-50 text-red-700",
+    certified: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+    needs_clarification: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+    rejected: "border-red-500/30 bg-red-500/10 text-red-300",
   };
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
-        styles[verdict] || "border-[#e6e8f2] bg-[#f5f6fa] text-[#4b5563]"
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+        styles[verdict] || "border-white/15 bg-white/5 text-white/70"
       }`}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -55,8 +55,8 @@ function TurnAnswer({ turn, onClarify }) {
       <div className="space-y-1.5 py-1">
         <ShimmerText>Thinking</ShimmerText>
         {turn.slowAi && (
-          <p className="text-xs text-amber-700">
-            AI is taking a bit longer than usual. Still waiting (up to 60s timeout)...
+          <p className="font-mono text-[11px] text-amber-300/90">
+            AI is taking longer than usual. Still waiting (up to 60s timeout)...
           </p>
         )}
       </div>
@@ -65,7 +65,7 @@ function TurnAnswer({ turn, onClarify }) {
 
   if (turn.error) {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
         {turn.error}
       </div>
     );
@@ -80,14 +80,16 @@ function TurnAnswer({ turn, onClarify }) {
         <div className="flex flex-wrap items-center gap-2">
           <VerdictBadge verdict={res.verdict} />
           {res.retried && (
-            <span className="text-xs text-[#6b7280]">Retried once after schema fix</span>
+            <span className="font-mono text-[10px] uppercase text-white/45">
+              Retried once after schema fix
+            </span>
           )}
         </div>
         {res.type === "result" && res.rows?.length > 0 && (
           <button
             type="button"
             onClick={() => downloadCsv(res.columns, res.rows)}
-            className="rounded-full border border-[#e6e8f2] bg-white px-3 py-1 text-xs font-medium text-[#4b5563] transition-colors hover:border-[#cfd5f5] hover:bg-[#eef0ff] hover:text-[#3c4fd6]"
+            className="rounded-full border border-white/15 bg-white/5 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-[#e0e0e0] transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
           >
             Export CSV
           </button>
@@ -95,7 +97,7 @@ function TurnAnswer({ turn, onClarify }) {
       </div>
 
       {res.explanation && (
-        <p className="text-[15px] leading-relaxed text-[#181b25]">{res.explanation}</p>
+        <p className="text-[15px] leading-relaxed text-[#e0e0e0]">{res.explanation}</p>
       )}
 
       {res.verdict === "needs_clarification" && res.options?.length > 0 && (
@@ -105,7 +107,7 @@ function TurnAnswer({ turn, onClarify }) {
               key={opt}
               type="button"
               onClick={() => onClarify(res.history_id, turn.question, opt)}
-              className="rounded-full border border-[#cfd5f5] bg-[#eef0ff] px-3.5 py-1.5 text-xs font-medium text-[#3c4fd6] transition-colors hover:bg-[#e1e5ff]"
+              className="rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white hover:text-[#050505]"
             >
               {opt}
             </button>
@@ -117,23 +119,25 @@ function TurnAnswer({ turn, onClarify }) {
         <>
           <ResultChart columns={res.columns} rows={res.rows} />
 
-          <div className="rounded-2xl border border-[#e6e8f2] bg-white p-4 shadow-2xs">
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6b7280]">
-              <span className="font-semibold text-[#181b25]">
+          <div className="rounded-2xl border border-white/10 bg-[#0e0e10] p-4">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-white/50">
+              <span className="font-semibold text-white">
                 Results ({res.row_count} {res.row_count === 1 ? "row" : "rows"})
               </span>
               {res.truncated && (
-                <span className="text-amber-700">Showing first 200 rows (truncated).</span>
+                <span className="font-mono text-[10px] text-amber-300">
+                  Showing first 200 rows (truncated).
+                </span>
               )}
             </div>
 
             {res.rows?.length === 0 ? (
-              <p className="text-sm text-[#6b7280]">Query returned 0 rows.</p>
+              <p className="text-sm text-white/50">Query returned 0 rows.</p>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="askdb-scroll overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#e8eaf2] text-xs text-[#6b7280]">
+                    <tr className="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-white/45">
                       {res.columns.map((col) => (
                         <th key={col} className="whitespace-nowrap px-3 py-2 font-medium">
                           {col}
@@ -145,10 +149,10 @@ function TurnAnswer({ turn, onClarify }) {
                     {res.rows.map((row, idx) => (
                       <tr
                         key={idx}
-                        className="border-b border-[#f3f4f8] last:border-0 hover:bg-[#fafafd]"
+                        className="border-b border-white/5 last:border-0 hover:bg-white/5"
                       >
                         {res.columns.map((col) => (
-                          <td key={col} className="whitespace-nowrap px-3 py-2 text-[#1f2937]">
+                          <td key={col} className="whitespace-nowrap px-3 py-2 text-[#e0e0e0]">
                             {formatCell(row[col])}
                           </td>
                         ))}
@@ -167,7 +171,7 @@ function TurnAnswer({ turn, onClarify }) {
           <button
             type="button"
             onClick={() => setShowSql((v) => !v)}
-            className="text-xs font-medium text-[#5b6ef5] hover:underline"
+            className="font-mono text-[11px] uppercase tracking-wider text-white/55 transition-colors hover:text-white"
           >
             {showSql ? "Hide SQL & checks" : "Show SQL & checks"}
           </button>
@@ -175,7 +179,7 @@ function TurnAnswer({ turn, onClarify }) {
           {showSql && (
             <div className="mt-2 space-y-3">
               {res.sql && (
-                <pre className="overflow-x-auto rounded-xl border border-[#e6e8f2] bg-[#fafafd] p-3 font-mono text-xs text-[#1f2937]">
+                <pre className="askdb-scroll overflow-x-auto rounded-xl border border-white/10 bg-[#0e0e10] p-3 font-mono text-xs text-[#e0e0e0]">
                   {res.sql}
                 </pre>
               )}
@@ -187,17 +191,21 @@ function TurnAnswer({ turn, onClarify }) {
                       key={chk.name}
                       className={`rounded-xl border px-3 py-2 text-xs ${
                         chk.passed
-                          ? "border-emerald-200/80 bg-emerald-50/40"
-                          : "border-red-200 bg-red-50/60"
+                          ? "border-emerald-500/25 bg-emerald-500/5"
+                          : "border-red-500/30 bg-red-500/10"
                       }`}
                     >
-                      <div className="flex items-center justify-between font-medium text-[#181b25]">
+                      <div className="flex items-center justify-between font-medium text-white">
                         <span className="capitalize">{chk.name.replaceAll("_", " ")}</span>
-                        <span className={chk.passed ? "text-emerald-700" : "text-red-700"}>
+                        <span
+                          className={`font-mono text-[10px] ${
+                            chk.passed ? "text-emerald-300" : "text-red-300"
+                          }`}
+                        >
                           {chk.passed ? "PASS" : "FAIL"}
                         </span>
                       </div>
-                      <p className="mt-1 text-[#6b7280]">{chk.reason}</p>
+                      <p className="mt-1 text-white/55">{chk.reason}</p>
                     </li>
                   ))}
                 </ul>
@@ -240,44 +248,44 @@ function ChatWorkspace({ user, resetKey, onReset }) {
           {
             label: "All products",
             prompt: "Show all products",
-            icon: <Package className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+            icon: <Package className="h-3.5 w-3.5 text-[#e0e0e0]" />,
           },
           {
             label: "Low stock",
             prompt: "Which products have stock quantity less than 30?",
-            icon: <Boxes className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+            icon: <Boxes className="h-3.5 w-3.5 text-[#e0e0e0]" />,
           },
           {
             label: "By category",
             prompt: "How many products are in each category?",
-            icon: <BarChart3 className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+            icon: <BarChart3 className="h-3.5 w-3.5 text-[#e0e0e0]" />,
           },
         ]
       : [
           {
             label: "Monthly revenue",
             prompt: "Show monthly revenue",
-            icon: <TrendingUp className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+            icon: <TrendingUp className="h-3.5 w-3.5 text-[#e0e0e0]" />,
           },
           {
             label: "Top products",
             prompt: "Show the top 5 products by total revenue",
-            icon: <BarChart3 className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+            icon: <BarChart3 className="h-3.5 w-3.5 text-[#e0e0e0]" />,
           },
           {
             label: "Best customers",
             prompt: "Show the top 5 customers by total revenue",
-            icon: <Users className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+            icon: <Users className="h-3.5 w-3.5 text-[#e0e0e0]" />,
           },
           {
             label: "All products",
             prompt: "Show all products",
-            icon: <Package className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+            icon: <Package className="h-3.5 w-3.5 text-[#e0e0e0]" />,
           },
           {
             label: "Clarify demo",
             prompt: "Show the best products",
-            icon: <Sparkles className="h-3.5 w-3.5 text-[#5b6ef5]" />,
+            icon: <Sparkles className="h-3.5 w-3.5 text-[#e0e0e0]" />,
           },
         ];
 
@@ -352,12 +360,15 @@ function ChatWorkspace({ user, resetKey, onReset }) {
 
   if (turns.length === 0) {
     return (
-      <div className="flex min-h-[calc(100vh-8rem)] flex-col items-center justify-center px-2 py-8">
+      <div className="askdb-scroll flex h-full flex-col items-center justify-center overflow-y-auto px-4 py-8 sm:px-8">
         <div className="askdb-orb mb-6" />
-        <h1 className="text-center text-2xl font-semibold tracking-tight text-[#181b25] sm:text-3xl">
+        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.28em] text-white/45">
+          AskDB · Neural SQL
+        </p>
+        <h1 className="text-center text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
           {greeting}, {firstName}
-          <span className="mt-1 block">
-            How Can I <span className="text-[#5b6ef5]">Assist You Today?</span>
+          <span className="mt-1 block text-[#e0e0e0]">
+            How Can I Assist You Today?
           </span>
         </h1>
         <div className="mt-8 w-full">
@@ -374,24 +385,26 @@ function ChatWorkspace({ user, resetKey, onReset }) {
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-4.5rem)] flex-col">
-      {/* Scrollable conversation thread */}
-      <div className="mx-auto w-full max-w-3xl flex-1 space-y-8 pb-8 pt-2">
-        {turns.map((turn) => (
-          <div key={turn.id} className="space-y-4">
-            <div className="flex justify-end">
-              <p className="max-w-[85%] rounded-2xl bg-[#eef0ff] px-4 py-2.5 text-[15px] leading-6 text-[#273287]">
-                {turn.question}
-              </p>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+      {/* Independently scrolling conversation thread */}
+      <div className="askdb-scroll min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+        <div className="mx-auto w-full max-w-3xl space-y-8">
+          {turns.map((turn) => (
+            <div key={turn.id} className="space-y-4">
+              <div className="flex justify-end">
+                <p className="max-w-[85%] rounded-2xl border border-white/10 bg-[#141417] px-4 py-2.5 text-[15px] leading-6 text-white">
+                  {turn.question}
+                </p>
+              </div>
+              <TurnAnswer turn={turn} onClarify={handleClarify} />
             </div>
-            <TurnAnswer turn={turn} onClarify={handleClarify} />
-          </div>
-        ))}
-        <div ref={bottomRef} />
+          ))}
+          <div ref={bottomRef} />
+        </div>
       </div>
 
-      {/* Bottom-pinned prompt input with subtle fade */}
-      <div className="sticky bottom-0 z-10 -mx-4 mt-auto bg-gradient-to-t from-white via-white to-white/0 px-4 pb-5 pt-6 sm:-mx-8 sm:px-8">
+      {/* Fixed bottom prompt input footer */}
+      <div className="shrink-0 border-t border-white/10 bg-[#050505]/95 px-4 pb-5 pt-4 backdrop-blur-sm sm:px-8">
         <PromptInput
           value={question}
           onChange={setQuestion}
