@@ -326,3 +326,4 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/next.config.mjs`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Open the Vercel production URL to confirm the app loads; set `BACKEND_URL` in Vercel Project Settings once the FastAPI backend is deployed on Render/Railway, then redeploy.
+- **Custom subdomain**: Assigned and attached `https://askdb-sambit.vercel.app` to the Vercel `frontend` project (`askdb.vercel.app` was already taken by another account).
