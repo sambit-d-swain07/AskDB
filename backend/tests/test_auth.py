@@ -48,7 +48,7 @@ def test_users_without_cookie_returns_401():
 
 def test_wrong_password_returns_401():
     with TestClient(app) as client:
-        res = _login(client, "admin@askdb.local", "definitely-wrong-password")
+        res = _login(client, "admin@gmail.com", "definitely-wrong-password")
         assert res.status_code == 401
         assert COOKIE_NAME not in res.cookies
 
@@ -56,10 +56,10 @@ def test_wrong_password_returns_401():
 def test_correct_login_sets_cookie_and_me_and_logout():
     admin_password = os.environ["SEED_ADMIN_PASSWORD"]
     with TestClient(app) as client:
-        login_res = _login(client, "admin@askdb.local", admin_password)
+        login_res = _login(client, "admin@gmail.com", admin_password)
         assert login_res.status_code == 200
         body = login_res.json()
-        assert body["email"] == "admin@askdb.local"
+        assert body["email"] == "admin@gmail.com"
         assert body["role"] == "admin"
         assert "password_hash" not in body
 
@@ -70,7 +70,7 @@ def test_correct_login_sets_cookie_and_me_and_logout():
 
         me_res = client.get("/api/auth/me")
         assert me_res.status_code == 200
-        assert me_res.json()["email"] == "admin@askdb.local"
+        assert me_res.json()["email"] == "admin@gmail.com"
         assert "password_hash" not in me_res.json()
 
         logout_res = client.post("/api/auth/logout")
@@ -83,8 +83,8 @@ def test_non_admin_wrong_role_gets_403():
     employee_password = os.environ["SEED_EMPLOYEE_PASSWORD"]
 
     for email, pwd in [
-        ("manager@askdb.local", manager_password),
-        ("employee@askdb.local", employee_password),
+        ("manager@gmail.com", manager_password),
+        ("employee@gmail.com", employee_password),
     ]:
         with TestClient(app) as client:
             login_res = _login(client, email, pwd)
@@ -109,7 +109,7 @@ def test_admin_list_and_create_user_hides_password_hash():
     test_email = f"pytest-{uuid.uuid4().hex[:8]}@askdb.local"
     try:
         with TestClient(app) as client:
-            assert _login(client, "admin@askdb.local", admin_password).status_code == 200
+            assert _login(client, "admin@gmail.com", admin_password).status_code == 200
 
             list_res = client.get("/api/users")
             assert list_res.status_code == 200

@@ -36,21 +36,31 @@ SALE_COUNT = 1000
 def seed_users(db: Session) -> None:
     ph = PasswordHash.recommended()
     specs = [
-        ("Admin User", "admin@askdb.local", "admin", "SEED_ADMIN_PASSWORD"),
-        ("Manager User", "manager@askdb.local", "manager", "SEED_MANAGER_PASSWORD"),
-        ("Employee User", "employee@askdb.local", "employee", "SEED_EMPLOYEE_PASSWORD"),
+        ("Admin User", "admin@gmail.com", "admin@askdb.local", "admin", "SEED_ADMIN_PASSWORD"),
+        ("Manager User", "manager@gmail.com", "manager@askdb.local", "manager", "SEED_MANAGER_PASSWORD"),
+        ("Employee User", "employee@gmail.com", "employee@askdb.local", "employee", "SEED_EMPLOYEE_PASSWORD"),
     ]
-    for name, email, role, env_key in specs:
+    for name, email, old_email, role, env_key in specs:
         raw_password = os.getenv(env_key)
         if not raw_password or "REPLACE_WITH" in raw_password:
             raise RuntimeError(f"Environment variable {env_key} is missing or still a placeholder.")
 
-        existing = db.scalar(select(User).where(User.email == email))
-        if existing:
-            existing.name = name
-            existing.role = role
-            if not ph.verify(raw_password, existing.password_hash):
-                existing.password_hash = ph.hash(raw_password)
+        existing_new = db.scalar(select(User).where(User.email == email))
+        existing_old = db.scalar(select(User).where(User.email == old_email))
+
+        if existing_new:
+            existing_new.name = name
+            existing_new.role = role
+            if not ph.verify(raw_password, existing_new.password_hash):
+                existing_new.password_hash = ph.hash(raw_password)
+            if existing_old:
+                db.delete(existing_old)
+        elif existing_old:
+            existing_old.name = name
+            existing_old.email = email
+            existing_old.role = role
+            if not ph.verify(raw_password, existing_old.password_hash):
+                existing_old.password_hash = ph.hash(raw_password)
         else:
             db.add(
                 User(
