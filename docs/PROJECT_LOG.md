@@ -306,3 +306,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/components/ui/gradient-mesh.js`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Refresh `http://localhost:3000/login` and verify the animated purple/indigo gradient mesh matches `/chat`.
+
+---
+
+## UI Update: Clean Centered Login Box Alignment (2026-12-25)
+
+- **What changed**: Restyled the login form in `frontend/components/ui/neural-access-login.js` to match the user's reference screenshot: centered `max-w-[360px]` column, crisp `Sign in to AskDB` heading, full-width `h-11` rounded bordered `Email` and `Password` inputs with eye toggle, solid `#ebebeb` `Sign in` button, clean divider, and subtle security footer — all floating over the animated purple/indigo Canvas2D `GradientMesh`. Omitted unbacked Google OAuth button.
+- **Why**: User shared a clean centered login box screenshot and asked for proper alignment.
+- **Files**: `frontend/components/ui/neural-access-login.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Refresh `http://localhost:3000/login` and verify alignment, password toggle, and sign-in flow.
