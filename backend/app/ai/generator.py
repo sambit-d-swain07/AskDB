@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 from typing import Literal
 
@@ -17,7 +18,9 @@ from app.certify import VIEW_COLUMNS, allowed_views_for_role
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BACKEND_DIR / ".env")
 
-DEFAULT_TIMEOUT_MS = 15_000
+DEFAULT_TIMEOUT_MS = 60_000
+MAX_503_RETRIES = 2
+RETRY_503_BASE_DELAY_SECONDS = 1.0
 
 SYSTEM_INSTRUCTION = """You are a PostgreSQL SQL assistant for AskDB.
 Your ONLY job is to translate the user's business question into either:
@@ -186,20 +189,34 @@ def generate_sql_or_clarify(
         http_options=types.HttpOptions(timeout=DEFAULT_TIMEOUT_MS),
     )
 
-    try:
-        response = genai_client.models.generate_content(
-            model=model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_INSTRUCTION,
-                response_mime_type="application/json",
-                response_schema=AIResponse,
-                temperature=0.0,
-            ),
-        )
-    except AIServiceError:
-        raise
-    except Exception as exc:
-        raise _map_genai_error(exc) from exc
+    last_exc: Exception | None = None
+    for attempt in range(MAX_503_RETRIES + 1):
+        try:
+            response = genai_client.models.generate_content(
+                model=model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_INSTRUCTION,
+                    response_mime_type="application/json",
+                    response_schema=AIResponse,
+                    temperature=0.0,
+                ),
+            )
+            return validate_ai_response(getattr(response, "text", None))
+        except AIServiceError:
+            raise
+        except Exception as exc:
+            last_exc = exc
+            is_503 = (
+                isinstance(exc, errors.APIError)
+                and (
+                    getattr(exc, "code", None) == 503
+                    or "UNAVAILABLE" in str(exc).upper()
+                )
+            )
+            if is_503 and attempt < MAX_503_RETRIES:
+                time.sleep(RETRY_503_BASE_DELAY_SECONDS * (attempt + 1))
+                continue
+            raise _map_genai_error(exc) from exc
 
-    return validate_ai_response(getattr(response, "text", None))
+    raise _map_genai_error(last_exc or RuntimeError("Gemini request failed"))

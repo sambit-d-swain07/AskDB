@@ -245,3 +245,46 @@ def test_chat_ask_ai_error_returns_clean_status():
             assert "timed out" in res.json()["detail"].lower()
     finally:
         _cleanup_history_by_question(question)
+
+
+def test_generate_retries_only_on_503_not_429():
+    from types import SimpleNamespace
+    from app.ai.generator import generate_sql_or_clarify
+
+    class FakeModels:
+        def __init__(self, effects):
+            self.effects = list(effects)
+            self.calls = 0
+
+        def generate_content(self, **kwargs):
+            effect = self.effects[self.calls]
+            self.calls += 1
+            if isinstance(effect, Exception):
+                raise effect
+            return effect
+
+    ok_resp = SimpleNamespace(
+        text='{"type":"sql","sql":"SELECT id FROM v_product_catalog","question":null,"options":[]}'
+    )
+    err_503 = errors.APIError(503, {"error": {"message": "UNAVAILABLE"}})
+    err_429 = errors.APIError(429, {"error": {"message": "RESOURCE_EXHAUSTED"}})
+
+    # 503 twice then success -> 3 total attempts
+    models_503 = FakeModels([err_503, err_503, ok_resp])
+    fake_client_503 = SimpleNamespace(models=models_503)
+    with patch("app.ai.generator.time.sleep") as mock_sleep:
+        res = generate_sql_or_clarify("Show products", "manager", [], client=fake_client_503)
+    assert res.type == "sql"
+    assert models_503.calls == 3
+    assert [c.args[0] for c in mock_sleep.call_args_list] == [1.0, 2.0]
+
+    # 429 -> fail immediately, 1 attempt, no sleep
+    models_429 = FakeModels([err_429])
+    fake_client_429 = SimpleNamespace(models=models_429)
+    with patch("app.ai.generator.time.sleep") as mock_sleep:
+        with pytest.raises(AIServiceError) as exc_info:
+            generate_sql_or_clarify("Show products", "manager", [], client=fake_client_429)
+    assert exc_info.value.status_code == 429
+    assert models_429.calls == 1
+    assert mock_sleep.call_count == 0
+
