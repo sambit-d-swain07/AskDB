@@ -385,3 +385,166 @@ def certify_sql(sql: str, role: str) -> tuple[bool, list[dict]]:
         check_permission(sql, role),
     ]
     return all(c["passed"] for c in checks), checks
+
+
+# Default EXPLAIN total cost limit chosen from live Neon measurements:
+#   v_product_catalog: ~11.10, v_customer_sales: ~116.33,
+#   v_sales_summary: ~118.72-124.95, v_monthly_revenue: ~284.90,
+#   cartesian cross-join of v_sales_summary: ~78,112.18.
+# 5000.0 gives ~17x headroom over our heaviest legitimate view query while
+# rejecting runaway joins / Cartesian products.
+DEFAULT_COST_LIMIT = 5000.0
+
+_LINE_ITEM_VIEWS = frozenset({"v_sales_summary"})
+_AGGREGATE_VIEWS = frozenset({"v_monthly_revenue", "v_customer_sales"})
+
+
+def check_business_logic(sql: str, business_terms: list[dict[str, str]] | None = None) -> dict:
+    """Verify totals follow business_terms and avoid double-counting across view grains."""
+    stmt, err = _parse_single_statement(sql)
+    if err or stmt is None:
+        return _result("business_logic", False, err or "SQL could not be parsed.")
+
+    if not isinstance(stmt, _ALLOWED_ROOT_TYPES):
+        return _result("business_logic", False, "Only read-only SELECT queries are allowed.")
+
+    cte_names = {(cte.alias_or_name or "").lower() for cte in stmt.find_all(exp.CTE)}
+
+    for select_node in stmt.find_all(exp.Select):
+        tables: list[str] = []
+        from_clause = select_node.args.get("from_")
+        if from_clause is not None and isinstance(from_clause.this, exp.Table):
+            tname = (from_clause.this.name or "").lower()
+            if tname not in cte_names:
+                tables.append(tname)
+        for join in select_node.args.get("joins") or []:
+            if isinstance(join.this, exp.Table):
+                tname = (join.this.name or "").lower()
+                if tname not in cte_names:
+                    tables.append(tname)
+            # Prevent unconditioned cross joins on sales/revenue views
+            if (join.kind or "").upper() == "CROSS" and any(
+                t in _LINE_ITEM_VIEWS or t in _AGGREGATE_VIEWS for t in tables
+            ):
+                return _result(
+                    "business_logic",
+                    False,
+                    "CROSS JOIN on sales or revenue views risks double-counting.",
+                )
+
+        table_set = set(tables)
+        if (table_set & _LINE_ITEM_VIEWS) and (table_set & _AGGREGATE_VIEWS):
+            return _result(
+                "business_logic",
+                False,
+                "Joining line-item view (v_sales_summary) with pre-aggregated views "
+                "(v_monthly_revenue / v_customer_sales) double-counts totals.",
+            )
+
+        has_agg = any(
+            isinstance(n, (exp.Sum, exp.Count, exp.Avg))
+            for n in select_node.find_all(exp.Func)
+        )
+        for view in (_LINE_ITEM_VIEWS | _AGGREGATE_VIEWS):
+            if tables.count(view) > 1 and has_agg:
+                return _result(
+                    "business_logic",
+                    False,
+                    f"Self-joining '{view}' with aggregation risks double-counting.",
+                )
+
+        # Ensure revenue aliases follow revenue = SUM(quantity * unit_price)
+        for expr in select_node.expressions:
+            if not isinstance(expr, exp.Alias):
+                continue
+            alias = (expr.alias or "").lower()
+            if alias not in ("revenue", "total_revenue"):
+                continue
+            inner = expr.this
+            if isinstance(inner, exp.Sum):
+                inner_sql = inner.this.sql(dialect="postgres").lower()
+                if "unit_price" in inner_sql and "quantity" not in inner_sql:
+                    return _result(
+                        "business_logic",
+                        False,
+                        "Revenue must be SUM(quantity * unit_price), not SUM(unit_price).",
+                    )
+                if table_set == {"v_product_catalog"} and "price" in inner_sql:
+                    return _result(
+                        "business_logic",
+                        False,
+                        "Revenue cannot be computed as SUM(price) on v_product_catalog.",
+                    )
+
+    return _result(
+        "business_logic",
+        True,
+        "Query respects view grain and business term definitions without double-counting.",
+    )
+
+
+def check_cost(
+    sql: str,
+    role: str,
+    *,
+    cost_limit: float = DEFAULT_COST_LIMIT,
+    timeout_seconds: int = 5,
+    engine=None,
+) -> dict:
+    """Run EXPLAIN (FORMAT JSON) with the role's read-only DB connection. Never ANALYZE."""
+    import os
+    from pathlib import Path
+
+    from dotenv import load_dotenv
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.exc import DBAPIError
+
+    stmt, err = _parse_single_statement(sql)
+    if err or stmt is None:
+        return _result("cost", False, err or "SQL could not be parsed.")
+    if not isinstance(stmt, _ALLOWED_ROOT_TYPES):
+        return _result("cost", False, "Only read-only SELECT queries can be cost-checked.")
+
+    if engine is None:
+        load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+        if role in ("admin", "manager"):
+            env_var = "MANAGER_DATABASE_URL"
+        elif role == "employee":
+            env_var = "EMPLOYEE_DATABASE_URL"
+        else:
+            return _result("cost", False, f"Unauthorized role for cost check: {role}.")
+        url = os.getenv(env_var)
+        if not url:
+            return _result("cost", False, f"Missing {env_var} for cost check.")
+        engine = create_engine(url, pool_pre_ping=True)
+        dispose_after = True
+    else:
+        dispose_after = False
+
+    timeout_ms = int(timeout_seconds * 1000)
+    try:
+        with engine.connect() as conn:
+            with conn.begin():
+                conn.execute(text("SET LOCAL TRANSACTION READ ONLY"))
+                conn.execute(text(f"SET LOCAL statement_timeout = {timeout_ms}"))
+                plan = conn.execute(text(f"EXPLAIN (FORMAT JSON) {sql}")).scalar()
+        total_cost = float(plan[0]["Plan"]["Total Cost"])
+    except (DBAPIError, KeyError, IndexError, TypeError, ValueError) as exc:
+        return _result("cost", False, f"EXPLAIN cost check failed: {type(exc).__name__}.")
+    finally:
+        if dispose_after:
+            engine.dispose()
+
+    if total_cost > cost_limit:
+        return _result(
+            "cost",
+            False,
+            f"Estimated query cost {total_cost:.2f} exceeds limit {cost_limit:.2f}.",
+        )
+
+    return _result(
+        "cost",
+        True,
+        f"Estimated query cost {total_cost:.2f} is within limit {cost_limit:.2f}.",
+    )
+

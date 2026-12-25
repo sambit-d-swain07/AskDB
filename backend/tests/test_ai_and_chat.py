@@ -121,21 +121,31 @@ def test_chat_ask_happy_path_saves_history_and_checks():
                 type="sql",
                 sql="SELECT id, name, category, price FROM v_product_catalog ORDER BY id LIMIT 3",
             )
-            with patch("app.chat.router.generate_sql_or_clarify", return_value=mock_resp) as mock_gen:
+            with (
+                patch("app.chat.router.generate_sql_or_clarify", return_value=mock_resp) as mock_gen,
+                patch(
+                    "app.chat.router.check_intent",
+                    return_value=(
+                        {"name": "intent", "passed": True, "reason": "Matches question."},
+                        "Returns the first 3 products ordered by ID.",
+                    ),
+                ),
+            ):
                 res = client.post("/api/chat/ask", json={"question": question})
             assert res.status_code == 200
             data = res.json()
             assert data["type"] == "result"
-            assert data["verdict"] == "passed"
+            assert data["verdict"] == "certified"
             assert data["row_count"] == 3
             assert data["retried"] is False
             assert mock_gen.call_count == 1
-            assert len(data["checks"]) == 3
+            assert len(data["checks"]) == 6
+            assert data["explanation"] == "Returns the first 3 products ordered by ID."
 
             with SessionLocal() as db:
                 hist = db.get(QueryHistory, data["history_id"])
                 assert hist is not None
-                assert hist.verdict == "passed"
+                assert hist.verdict == "certified"
                 checks = list(
                     db.scalars(
                         select(CertificationCheck).where(
@@ -143,7 +153,7 @@ def test_chat_ask_happy_path_saves_history_and_checks():
                         )
                     ).all()
                 )
-                assert len(checks) == 3
+                assert len(checks) == 6
     finally:
         _cleanup_history_by_question(question)
 
@@ -163,6 +173,7 @@ def test_chat_ask_clarify():
             assert res.status_code == 200
             data = res.json()
             assert data["type"] == "clarify"
+            assert data["verdict"] == "needs_clarification"
             assert data["options"] == ["Revenue", "Units sold"]
     finally:
         _cleanup_history_by_question(question)
@@ -175,14 +186,24 @@ def test_chat_ask_retries_once_on_schema_failure():
             _login(client, "manager@gmail.com", "SEED_MANAGER_PASSWORD")
             first = AIResponse(type="sql", sql="SELECT wrong_col FROM v_product_catalog LIMIT 2")
             second = AIResponse(type="sql", sql="SELECT id, name FROM v_product_catalog ORDER BY id LIMIT 2")
-            with patch(
-                "app.chat.router.generate_sql_or_clarify",
-                side_effect=[first, second],
-            ) as mock_gen:
+            with (
+                patch(
+                    "app.chat.router.generate_sql_or_clarify",
+                    side_effect=[first, second],
+                ) as mock_gen,
+                patch(
+                    "app.chat.router.check_intent",
+                    return_value=(
+                        {"name": "intent", "passed": True, "reason": "Matches question."},
+                        "Returns the first 2 products.",
+                    ),
+                ),
+            ):
                 res = client.post("/api/chat/ask", json={"question": question})
             assert res.status_code == 200
             data = res.json()
             assert data["type"] == "result"
+            assert data["verdict"] == "certified"
             assert data["retried"] is True
             assert data["row_count"] == 2
             assert mock_gen.call_count == 2
@@ -197,7 +218,7 @@ def test_chat_ask_retries_once_on_schema_failure():
                 )
                 assert [r.verdict for r in sorted(rows, key=lambda x: x.id)] == [
                     "rejected",
-                    "passed",
+                    "certified",
                 ]
     finally:
         _cleanup_history_by_question(question)

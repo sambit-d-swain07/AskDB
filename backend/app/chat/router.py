@@ -1,6 +1,8 @@
-"""Chat endpoint: NL question -> Gemini -> certify -> read-only execute -> history."""
+"""Chat endpoints: ask & clarify -> full 6-check certification -> read-only execute."""
 
 from __future__ import annotations
+
+import json
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -8,9 +10,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
-from app.ai import AIServiceError, generate_sql_or_clarify
+from app.ai import AIServiceError, check_intent, generate_sql_or_clarify
 from app.auth.dependencies import get_current_user
-from app.certify import certify_sql
+from app.certify import certify_sql, check_business_logic, check_cost
 from app.db.models import BusinessTerm, CertificationCheck, QueryHistory, User
 from app.db.session import get_db
 from app.execute import QueryCertificationError, execute_certified_query
@@ -20,6 +22,11 @@ chat_router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
+
+
+class ClarifyRequest(BaseModel):
+    history_id: int
+    choice: str = Field(min_length=1, max_length=500)
 
 
 def _save_attempt(
@@ -75,20 +82,15 @@ def _should_retry_schema_only(checks: list[dict]) -> str | None:
     return None
 
 
-@chat_router.post("/ask")
-def ask_question(
-    payload: AskRequest,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    question = payload.question.strip()
-    if not question:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Question cannot be empty.",
-        )
-
+def _run_full_pipeline(
+    question: str,
+    current_user: User,
+    db: Session,
+    *,
+    original_question: str | None = None,
+) -> dict:
     business_terms = _load_business_terms(db)
+    stored_question = original_question or question
 
     try:
         ai_resp = generate_sql_or_clarify(question, current_user.role, business_terms)
@@ -96,47 +98,52 @@ def ask_question(
         _save_attempt(
             db,
             user_id=current_user.id,
-            question=question,
+            question=stored_question,
             sql="",
-            verdict="ai_error",
-            checks=[],
+            verdict="rejected",
+            checks=[{"name": "ai", "passed": False, "reason": exc.message}],
         )
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
     if ai_resp.type == "clarify":
+        clarify_reason = json.dumps(
+            {"question": ai_resp.question, "options": ai_resp.options}
+        )
         history_id = _save_attempt(
             db,
             user_id=current_user.id,
-            question=question,
+            question=stored_question,
             sql="",
-            verdict="clarify",
-            checks=[],
+            verdict="needs_clarification",
+            checks=[{"name": "clarification", "passed": False, "reason": clarify_reason}],
         )
         return {
             "type": "clarify",
+            "verdict": "needs_clarification",
             "question": ai_resp.question,
             "options": ai_resp.options,
-            "verdict": "clarify",
+            "sql": None,
+            "explanation": ai_resp.question,
             "checks": [],
             "history_id": history_id,
             "retried": False,
         }
 
     sql = ai_resp.sql or ""
-    passed, checks = certify_sql(sql, current_user.role)
-    history_id = _save_attempt(
-        db,
-        user_id=current_user.id,
-        question=question,
-        sql=sql,
-        verdict="passed" if passed else "rejected",
-        checks=checks,
-    )
+    core_passed, checks = certify_sql(sql, current_user.role)
     retried = False
 
-    if not passed:
+    if not core_passed:
         schema_reason = _should_retry_schema_only(checks)
         if schema_reason is not None:
+            _save_attempt(
+                db,
+                user_id=current_user.id,
+                question=stored_question,
+                sql=sql,
+                verdict="rejected",
+                checks=checks,
+            )
             retried = True
             try:
                 retry_resp = generate_sql_or_clarify(
@@ -149,52 +156,105 @@ def ask_question(
                 _save_attempt(
                     db,
                     user_id=current_user.id,
-                    question=question,
+                    question=stored_question,
                     sql="",
-                    verdict="ai_error",
-                    checks=[],
+                    verdict="rejected",
+                    checks=[{"name": "ai", "passed": False, "reason": exc.message}],
                 )
                 raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
             if retry_resp.type == "clarify":
+                clarify_reason = json.dumps(
+                    {"question": retry_resp.question, "options": retry_resp.options}
+                )
                 history_id = _save_attempt(
                     db,
                     user_id=current_user.id,
-                    question=question,
+                    question=stored_question,
                     sql="",
-                    verdict="clarify",
-                    checks=[],
+                    verdict="needs_clarification",
+                    checks=[
+                        {"name": "clarification", "passed": False, "reason": clarify_reason}
+                    ],
                 )
                 return {
                     "type": "clarify",
+                    "verdict": "needs_clarification",
                     "question": retry_resp.question,
                     "options": retry_resp.options,
-                    "verdict": "clarify",
+                    "sql": None,
+                    "explanation": retry_resp.question,
                     "checks": [],
                     "history_id": history_id,
                     "retried": True,
                 }
 
             sql = retry_resp.sql or ""
-            passed, checks = certify_sql(sql, current_user.role)
-            history_id = _save_attempt(
-                db,
-                user_id=current_user.id,
-                question=question,
-                sql=sql,
-                verdict="passed" if passed else "rejected",
-                checks=checks,
-            )
+            core_passed, checks = certify_sql(sql, current_user.role)
 
-    if not passed:
+    if not core_passed:
+        failed_reasons = [f"{c['name']}: {c['reason']}" for c in checks if not c["passed"]]
+        explanation = "Query rejected before execution: " + "; ".join(failed_reasons)
+        history_id = _save_attempt(
+            db,
+            user_id=current_user.id,
+            question=stored_question,
+            sql=sql,
+            verdict="rejected",
+            checks=checks,
+        )
         return {
             "type": "rejected",
-            "sql": sql,
             "verdict": "rejected",
+            "sql": sql,
+            "explanation": explanation,
             "checks": checks,
             "history_id": history_id,
             "retried": retried,
         }
+
+    # Run Phase 6 certification checks: business_logic, cost (EXPLAIN JSON), intent (separate Gemini call)
+    biz_check = check_business_logic(sql, business_terms)
+    cost_check = check_cost(sql, current_user.role)
+    intent_check, intent_explanation = check_intent(
+        question, sql, current_user.role, business_terms
+    )
+    all_checks = [*checks, biz_check, cost_check, intent_check]
+    all_passed = all(c["passed"] for c in all_checks)
+
+    if not all_passed:
+        failed_reasons = [
+            f"{c['name']}: {c['reason']}" for c in all_checks if not c["passed"]
+        ]
+        explanation = intent_explanation or (
+            "Query rejected before execution: " + "; ".join(failed_reasons)
+        )
+        history_id = _save_attempt(
+            db,
+            user_id=current_user.id,
+            question=stored_question,
+            sql=sql,
+            verdict="rejected",
+            checks=all_checks,
+        )
+        return {
+            "type": "rejected",
+            "verdict": "rejected",
+            "sql": sql,
+            "explanation": explanation,
+            "checks": all_checks,
+            "history_id": history_id,
+            "retried": retried,
+        }
+
+    history_id = _save_attempt(
+        db,
+        user_id=current_user.id,
+        question=stored_question,
+        sql=sql,
+        verdict="certified",
+        checks=all_checks,
+    )
 
     try:
         result = execute_certified_query(sql, current_user.role)
@@ -208,9 +268,10 @@ def ask_question(
 
     return {
         "type": "result",
+        "verdict": "certified",
         "sql": sql,
-        "verdict": "passed",
-        "checks": checks,
+        "explanation": intent_explanation,
+        "checks": all_checks,
         "columns": result["columns"],
         "rows": result["rows"],
         "row_count": result["row_count"],
@@ -218,3 +279,53 @@ def ask_question(
         "history_id": history_id,
         "retried": retried,
     }
+
+
+@chat_router.post("/ask")
+def ask_question(
+    payload: AskRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    question = payload.question.strip()
+    if not question:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Question cannot be empty.",
+        )
+    return _run_full_pipeline(question, current_user, db)
+
+
+@chat_router.post("/clarify")
+def clarify_question(
+    payload: ClarifyRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    choice = payload.choice.strip()
+    if not choice:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Clarification choice cannot be empty.",
+        )
+
+    orig = db.scalar(
+        select(QueryHistory).where(
+            QueryHistory.id == payload.history_id,
+            QueryHistory.user_id == current_user.id,
+            QueryHistory.verdict == "needs_clarification",
+        )
+    )
+    if orig is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Clarification context not found.",
+        )
+
+    combined_question = f"{orig.question} (Clarification: {choice})"
+    return _run_full_pipeline(
+        combined_question,
+        current_user,
+        db,
+        original_question=combined_question,
+    )
