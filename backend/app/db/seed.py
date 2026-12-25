@@ -28,6 +28,69 @@ CATEGORIES = [
     "Sports & Outdoors",
 ]
 
+PRODUCT_CATALOG_BY_CATEGORY = {
+    "Electronics": [
+        "Wireless Noise-Canceling Headphones",
+        "USB-C Fast Charger 65W",
+        "Bluetooth Portable Speaker",
+        "Mechanical Wireless Keyboard",
+        "Ergonomic Optical Mouse",
+        "1080p HD Webcam",
+        "Smart LED Desk Lamp",
+        "27-Inch IPS Monitor",
+        "Portable SSD 1TB",
+        "True Wireless Earbuds",
+    ],
+    "Home & Kitchen": [
+        "Stainless Steel French Press",
+        "Cast Iron Skillet 12-Inch",
+        "Ceramic Pour-Over Coffee Set",
+        "Bamboo Cutting Board Set",
+        "Insulated Water Bottle 32oz",
+        "Electric Gooseneck Kettle",
+        "Nonstick Frying Pan 10-Inch",
+        "Glass Food Storage Containers",
+        "Digital Kitchen Scale",
+        "Linen Table Runner",
+    ],
+    "Apparel": [
+        "Merino Wool Crewneck Sweater",
+        "Organic Cotton T-Shirt",
+        "Classic Denim Jacket",
+        "Slim Fit Chino Pants",
+        "Water-Resistant Windbreaker",
+        "Pima Cotton Polo Shirt",
+        "Lightweight Down Vest",
+        "Everyday Canvas Tote Bag",
+        "Thermal Knit Beanie",
+        "Breathable Running Socks 3-Pack",
+    ],
+    "Office Supplies": [
+        "Hardcover Dotted Notebook",
+        "Gel Ink Pens 12-Pack",
+        "Aluminum Laptop Stand",
+        "Leather Desk Mat",
+        "Adjustable Monitor Riser",
+        "Sticky Notes Cube Set",
+        "Wire Mesh Desk Organizer",
+        "Ergonomic Footrest",
+        "Whiteboard Marker Set",
+        "Archival File Folders 24-Pack",
+    ],
+    "Sports & Outdoors": [
+        "Non-Slip Yoga Mat 6mm",
+        "Resistance Bands Set",
+        "Stainless Camping Mug",
+        "Ultralight Daypack 20L",
+        "Adjustable Jump Rope",
+        "Foam Roller 18-Inch",
+        "Insulated Cooler Bag",
+        "LED Rechargeable Headlamp",
+        "Microfiber Travel Towel",
+        "Collapsible Trekking Poles",
+    ],
+}
+
 PRODUCT_COUNT = 50
 CUSTOMER_COUNT = 100
 SALE_COUNT = 1000
@@ -107,16 +170,31 @@ def seed_retail_data(db: Session) -> tuple[int, int, int, int]:
     existing_sales = db.scalar(select(func.count(Sale.id))) or 0
 
     if existing_products == 0:
-        products = [
-            Product(
-                name=f"{fake.color_name()} {fake.word().title()} {i + 1}",
-                category=rng.choice(CATEGORIES),
-                price=Decimal(f"{rng.uniform(9.99, 499.99):.2f}"),
-                stock_quantity=rng.randint(5, 250),
-            )
-            for i in range(PRODUCT_COUNT)
-        ]
+        products = []
+        for category, names in PRODUCT_CATALOG_BY_CATEGORY.items():
+            for pname in names:
+                products.append(
+                    Product(
+                        name=pname,
+                        category=category,
+                        price=Decimal(f"{rng.uniform(9.99, 499.99):.2f}"),
+                        stock_quantity=rng.randint(5, 250),
+                    )
+                )
         db.add_all(products)
+        db.flush()
+    else:
+        # Refresh existing placeholder product names in place without altering IDs or sales FKs.
+        all_realistic = [
+            (cat, pname)
+            for cat, names in PRODUCT_CATALOG_BY_CATEGORY.items()
+            for pname in names
+        ]
+        existing_rows = list(db.scalars(select(Product).order_by(Product.id.asc())).all())
+        for idx, prod in enumerate(existing_rows):
+            cat, pname = all_realistic[idx % len(all_realistic)]
+            prod.name = pname if idx < len(all_realistic) else f"{pname} #{idx + 1}"
+            prod.category = cat
         db.flush()
 
     if existing_customers == 0:

@@ -60,7 +60,14 @@ def _save_attempt(
     return history.id
 
 
-def _load_business_terms(db: Session) -> list[dict[str, str]]:
+import re
+
+
+def _load_business_terms(db: Session, role: str) -> list[dict[str, str]]:
+    """Return only business terms the role is allowed to see."""
+    if role == "employee":
+        # Employees only have product catalog & stock views, never sales/revenue terms.
+        return []
     terms = db.scalars(select(BusinessTerm).order_by(BusinessTerm.term.asc())).all()
     return [
         {
@@ -70,6 +77,12 @@ def _load_business_terms(db: Session) -> list[dict[str, str]]:
         }
         for t in terms
     ]
+
+
+_EMPLOYEE_RESTRICTED_PATTERN = re.compile(
+    r"\b(revenue|sales?|sold|orders?|customers?|earnings?|turnover|profit)\b",
+    re.IGNORECASE,
+)
 
 
 def _should_retry_schema_only(checks: list[dict]) -> str | None:
@@ -89,8 +102,33 @@ def _run_full_pipeline(
     *,
     original_question: str | None = None,
 ) -> dict:
-    business_terms = _load_business_terms(db)
+    business_terms = _load_business_terms(db, current_user.role)
     stored_question = original_question or question
+
+    # Reject restricted employee requests immediately instead of asking clarifying questions.
+    if current_user.role == "employee" and _EMPLOYEE_RESTRICTED_PATTERN.search(question):
+        reason = (
+            "Your role ('employee') only has access to product catalog and stock views. "
+            "Sales, revenue, and customer data are restricted."
+        )
+        checks = [{"name": "permission", "passed": False, "reason": reason}]
+        history_id = _save_attempt(
+            db,
+            user_id=current_user.id,
+            question=stored_question,
+            sql="",
+            verdict="rejected",
+            checks=checks,
+        )
+        return {
+            "type": "rejected",
+            "verdict": "rejected",
+            "sql": None,
+            "explanation": reason,
+            "checks": checks,
+            "history_id": history_id,
+            "retried": False,
+        }
 
     try:
         ai_resp = generate_sql_or_clarify(question, current_user.role, business_terms)
