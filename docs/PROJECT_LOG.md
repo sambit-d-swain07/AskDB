@@ -140,3 +140,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
   - **Cause**: Next.js 16 Cache Components disallows calling `Date.now()` / `new Date().getHours()` directly during render.
   - **Fix**: Moved `Date.now()` in `RoleShell.js` and `getGreeting()` in `chat/page.js` into `useEffect` state.
 - **How to test**: Run `npm run build` in `frontend/`, start backend (`8001`) and frontend (`3000`), sign in, and check `/login`, `/chat` (both empty hero state and after asking a question), sidebar search, `+ New Chat`, mobile drawer, and `/history`.
+
+---
+
+## UI Update: v0-Style Chat Composer (`lucide-react`) (2026-12-25)
+
+- **What changed**: Installed `lucide-react` and integrated a JavaScript adaptation of the `@kokonutd` `v0 AI Chat` composer (`frontend/components/ui/textarea.js` and `frontend/components/ui/v0-ai-chat.js`) into `/chat`. Added auto-resizing textarea (`60px`–`200px`), dark `bg-neutral-900` composer card, `ArrowUpIcon` send button (lights up white when text is entered), `New Chat` button, `Certified read-only SQL` indicator, and role-appropriate dark pill starter buttons below the composer. No backend code or API contracts changed.
+- **Why**: User requested the chat box look like the `v0 AI Chat` component. Because `/frontend` uses JavaScript (not TypeScript/shadcn CLI), the component was placed in `frontend/components/ui/` in plain `.js` to follow `AGENTS.md`.
+- **Files**: `frontend/package.json`, `frontend/package-lock.json`, `frontend/components/ui/textarea.js`, `frontend/components/ui/v0-ai-chat.js`, `frontend/app/chat/page.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Run `npm run build` in `frontend/`, start backend (`8001`) and frontend (`3000`), open `/chat`, type multi-line text to confirm auto-resize, click a starter pill, press Enter or click the arrow button to ask a question, and verify `New Chat` clears the workspace.

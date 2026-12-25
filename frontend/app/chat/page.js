@@ -1,9 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  BarChart3,
+  Boxes,
+  Package,
+  Sparkles,
+  TrendingUp,
+  Users,
+} from "lucide-react";
 import { downloadCsv } from "@/components/csv";
 import ResultChart from "@/components/ResultChart";
 import RoleShell from "@/components/RoleShell";
+import { AskDBChatComposer } from "@/components/ui/v0-ai-chat";
 
 const ALL_ROLES = ["admin", "manager", "employee"];
 
@@ -38,7 +47,7 @@ function formatCell(val) {
   return String(val);
 }
 
-function ChatWorkspace({ user, resetKey }) {
+function ChatWorkspace({ user, resetKey, onReset }) {
   const [question, setQuestion] = useState("");
   const [lastQuestion, setLastQuestion] = useState("");
   const [result, setResult] = useState(null);
@@ -65,14 +74,48 @@ function ChatWorkspace({ user, resetKey }) {
   const starters =
     user.role === "employee"
       ? [
-          { label: "All products", prompt: "Show all products" },
-          { label: "Low stock", prompt: "Which products have stock quantity less than 30?" },
-          { label: "By category", prompt: "How many products are in each category?" },
+          {
+            label: "All products",
+            prompt: "Show all products",
+            icon: <Package className="h-4 w-4" />,
+          },
+          {
+            label: "Low stock",
+            prompt: "Which products have stock quantity less than 30?",
+            icon: <Boxes className="h-4 w-4" />,
+          },
+          {
+            label: "By category",
+            prompt: "How many products are in each category?",
+            icon: <BarChart3 className="h-4 w-4" />,
+          },
         ]
       : [
-          { label: "Monthly revenue", prompt: "Show monthly revenue" },
-          { label: "Top products", prompt: "Show the top 5 products by total revenue" },
-          { label: "Best customers", prompt: "Show the top 5 customers by total revenue" },
+          {
+            label: "Monthly revenue",
+            prompt: "Show monthly revenue",
+            icon: <TrendingUp className="h-4 w-4" />,
+          },
+          {
+            label: "Top products",
+            prompt: "Show the top 5 products by total revenue",
+            icon: <BarChart3 className="h-4 w-4" />,
+          },
+          {
+            label: "Best customers",
+            prompt: "Show the top 5 customers by total revenue",
+            icon: <Users className="h-4 w-4" />,
+          },
+          {
+            label: "All products",
+            prompt: "Show all products",
+            icon: <Package className="h-4 w-4" />,
+          },
+          {
+            label: "Clarify demo",
+            prompt: "Show the best products",
+            icon: <Sparkles className="h-4 w-4" />,
+          },
         ];
 
   useEffect(() => {
@@ -111,18 +154,10 @@ function ChatWorkspace({ user, resetKey }) {
     }
   }
 
-  function handleSubmit(e) {
-    e?.preventDefault();
+  function handleSubmit() {
     const trimmed = question.trim();
     if (!trimmed || loading) return;
     runRequest("/api/chat/ask", { question: trimmed }, trimmed);
-  }
-
-  function handleKeyDown(e) {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit();
-    }
   }
 
   function handleClarify(choice) {
@@ -138,52 +173,15 @@ function ChatWorkspace({ user, resetKey }) {
   const isEmpty = !loading && !error && !result;
 
   const composer = (
-    <div className="askdb-composer-glow mx-auto w-full max-w-2xl">
-      <form onSubmit={handleSubmit} className="askdb-composer-card p-4">
-        <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 text-[#5b6ef5]" aria-hidden="true">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" />
-            </svg>
-          </span>
-          <textarea
-            rows={isEmpty ? 3 : 2}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Ask a business question in plain English..."
-            maxLength={1000}
-            className="w-full resize-none bg-transparent text-sm text-[#181b25] outline-none placeholder:text-[#9ca3af]"
-          />
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {starters.map((s) => (
-              <button
-                key={s.label}
-                type="button"
-                onClick={() => setQuestion(s.prompt)}
-                className="rounded-lg border border-[#e6e8f2] bg-[#fafafd] px-2.5 py-1 text-[11px] font-medium text-[#4b5563] transition-colors hover:border-[#cfd5f5] hover:bg-[#eef0ff] hover:text-[#3c4fd6]"
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading || !question.trim()}
-            aria-label="Ask question"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#5b6ef5] text-white shadow-sm transition-colors hover:bg-[#4a5be0] disabled:opacity-40"
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14m-6-6 6 6-6 6" />
-            </svg>
-          </button>
-        </div>
-      </form>
-    </div>
+    <AskDBChatComposer
+      value={question}
+      onChange={setQuestion}
+      onSubmit={handleSubmit}
+      onNewChat={onReset}
+      loading={loading}
+      actions={starters}
+      placeholder="Ask AskDB a business question..."
+    />
   );
 
   if (isEmpty) {
@@ -379,13 +377,10 @@ function ChatWorkspace({ user, resetKey }) {
 
 export default function ChatPage() {
   const [resetKey, setResetKey] = useState(0);
+  const handleReset = () => setResetKey((k) => k + 1);
   return (
-    <RoleShell
-      allowedRoles={ALL_ROLES}
-      fullBleed
-      onNewChat={() => setResetKey((k) => k + 1)}
-    >
-      {(user) => <ChatWorkspace user={user} resetKey={resetKey} />}
+    <RoleShell allowedRoles={ALL_ROLES} fullBleed onNewChat={handleReset}>
+      {(user) => <ChatWorkspace user={user} resetKey={resetKey} onReset={handleReset} />}
     </RoleShell>
   );
 }
