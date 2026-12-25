@@ -68,6 +68,8 @@ def test_individual_checks_return_expected_shape():
         ("manager", "SELECT month, sale_count, ROUND(revenue, 2) AS rev FROM v_monthly_revenue ORDER BY month"),
         ("manager", "WITH top_cust AS (SELECT customer_name, total_revenue FROM v_customer_sales ORDER BY total_revenue DESC LIMIT 5) SELECT customer_name, total_revenue FROM top_cust"),
         ("admin", "SELECT category, SUM(revenue) AS total_rev FROM v_sales_summary GROUP BY category ORDER BY total_rev DESC"),
+        ("manager", "SELECT id, name, price, stock_quantity FROM v_product_catalog WHERE category = 'Apparel' AND price < 100"),
+        ("employee", "SELECT id, name, category FROM v_product_stock WHERE category = 'Electronics' OR stock_quantity < 10"),
     ],
 )
 def test_valid_queries_pass_certification(role: str, sql: str):

@@ -41,8 +41,11 @@ _FORBIDDEN_NODE_TYPES = tuple(
     getattr(exp, name) for name in _FORBIDDEN_NODE_NAMES if hasattr(exp, name)
 )
 
-# Strict allowlist of safe read-only SQLGlot function expression classes
+# Strict allowlist of safe read-only SQLGlot function/connector expression classes
+# Note: in sqlglot 30.x, boolean connectors And/Or inherit from exp.Binary -> exp.Func.
 _ALLOWED_FUNC_NAMES = (
+    "And",
+    "Or",
     "Count",
     "Sum",
     "Avg",
