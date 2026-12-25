@@ -127,3 +127,16 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `AGENTS.md`, `docs/PROJECT_LOG.md`, `docs/HOW_IT_WORKS.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Read both markdown files and confirm no passwords, API keys, or secret URLs appear.
+
+---
+
+## UI Redesign: Light Airy AI Workspace (2026-12-25)
+
+- **What changed**: Redesigned the frontend to match the requested light, airy AI workspace style: soft gray/lavender sidebar with brand mark, live search box filtering real `GET /api/history` queries grouped by `Today` / `7 Days Ago` / `Earlier`, icon nav, mobile drawer, user profile card with logout, top bar pill badge + dark `+ New Chat` button, glowing CSS orb, greeting headline (`Good Morning/Afternoon/Evening, {name} / How Can I Assist You Today?`), floating prompt card with soft ambient glow, role-appropriate starter chips, and matching styling on `/login` and `ResultChart`. All existing features (verdict badge, 6 checks with reasons, clarification buttons, SQL toggle, table, chart, safe CSV export, loading/slow-AI/error states) were kept intact. No backend code or API contracts changed.
+- **Why**: User shared a reference UI image and asked for AskDB to look like it.
+- **Files**: `frontend/app/layout.js`, `frontend/app/globals.css`, `frontend/components/RoleShell.js`, `frontend/components/ResultChart.js`, `frontend/app/chat/page.js`, `frontend/app/login/page.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**:
+  - **Bug**: `next build` failed during prerendering with `Next.js encountered the unstable value Date.now() in a Client Component`.
+  - **Cause**: Next.js 16 Cache Components disallows calling `Date.now()` / `new Date().getHours()` directly during render.
+  - **Fix**: Moved `Date.now()` in `RoleShell.js` and `getGreeting()` in `chat/page.js` into `useEffect` state.
+- **How to test**: Run `npm run build` in `frontend/`, start backend (`8001`) and frontend (`3000`), sign in, and check `/login`, `/chat` (both empty hero state and after asking a question), sidebar search, `+ New Chat`, mobile drawer, and `/history`.

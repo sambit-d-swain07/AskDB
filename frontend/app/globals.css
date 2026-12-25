@@ -1,8 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f5f6fa;
+  --surface: #ffffff;
+  --sidebar: #fafafd;
+  --border-soft: #e8eaf2;
+  --foreground: #181b25;
+  --muted: #6b7280;
+  --accent: #5b6ef5;
+  --accent-hover: #4a5be0;
 }
 
 @theme inline {
@@ -12,15 +18,61 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+/* Soft iridescent orb matching the airy AI workspace aesthetic */
+.askdb-orb {
+  width: 68px;
+  height: 68px;
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle at 30% 25%, #ffffff 0%, rgba(255, 255, 255, 0.75) 22%, rgba(196, 206, 255, 0.45) 48%, rgba(145, 162, 255, 0.55) 75%, rgba(190, 175, 255, 0.7) 100%),
+    radial-gradient(circle at 75% 75%, #c4b5fd 0%, #93c5fd 45%, #e0e7ff 100%);
+  box-shadow:
+    0 12px 32px -6px rgba(91, 110, 245, 0.35),
+    0 4px 14px -2px rgba(167, 139, 250, 0.3),
+    inset 0 2px 10px rgba(255, 255, 255, 0.9);
+}
+
+/* Subtle multi-hue ambient glow behind the floating prompt card */
+.askdb-composer-glow {
+  position: relative;
+}
+
+.askdb-composer-glow::before {
+  content: "";
+  position: absolute;
+  inset: -10px -14px -18px -14px;
+  border-radius: 28px;
+  background: radial-gradient(
+      60% 80% at 25% 85%,
+      rgba(147, 197, 253, 0.28) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      55% 80% at 75% 85%,
+      rgba(196, 181, 253, 0.28) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 60% at 50% 100%,
+      rgba(167, 243, 208, 0.22) 0%,
+      transparent 70%
+    );
+  filter: blur(18px);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.askdb-composer-card {
+  position: relative;
+  z-index: 1;
+  background: #ffffff;
+  border: 1px solid #e6e8f2;
+  border-radius: 20px;
+  box-shadow: 0 8px 30px -12px rgba(24, 27, 37, 0.08);
 }
