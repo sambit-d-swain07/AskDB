@@ -170,3 +170,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/components/ui/prompt-input.js`, `frontend/app/globals.css`, `frontend/app/chat/page.js`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Run `npm run build` in `frontend/`, open `http://localhost:3000/chat`, ask a question, verify the conversation scrolls above the bottom-pinned prompt input with shimmer `Thinking`, and test follow-up questions, clarification buttons, SQL & checks toggle, CSV export, and `New Chat`.
+
+---
+
+## UI Update: Split-Screen Login (`login-03` Inspired) (2026-12-25)
+
+- **What changed**: Redesigned `/login` into a full-viewport split-screen layout inspired by `login-03` (by Mohammad Shehadeh on 21st.dev): left decorative panel with animated `#5b6ef5` SVG flowing paths, AskDB brand mark, short certification overview, quote, and trust pills; right clean sign-in form with subtle radial glow, email/password fields, show/hide password toggle, loading spinner, and security note. Collapses cleanly to a single column on mobile. No backend code or APIs changed.
+- **Why**: User requested the login page match `login-03` with AskDB-specific content.
+- **Files**: `frontend/app/login/page.js`, `frontend/app/globals.css`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Run `npm run build` in `frontend/`, open `http://localhost:3000/login`, verify desktop split-screen and mobile collapse, toggle password visibility, and sign in with a valid account.

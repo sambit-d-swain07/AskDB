@@ -118,4 +118,22 @@ body {
     color: #6b7280;
     background-image: none;
   }
+  .askdb-path-flow {
+    animation: none;
+  }
+}
+
+/* Split-login flowing SVG path animation (login-03 inspired) */
+.askdb-path-flow {
+  stroke-dasharray: 260 140;
+  animation: askdb-dash 18s linear infinite;
+}
+
+@keyframes askdb-dash {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -400;
+  }
 }
