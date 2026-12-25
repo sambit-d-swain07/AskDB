@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { roleHome } from "@/components/RoleShell";
-import { AuthPage } from "@/components/ui/auth-page";
+import { NeuralAccessLogin } from "@/components/ui/neural-access-login";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -37,7 +37,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthPage
+    <NeuralAccessLogin
       email={email}
       password={password}
       onEmailChange={setEmail}

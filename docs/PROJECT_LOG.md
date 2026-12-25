@@ -190,3 +190,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/package.json`, `frontend/package-lock.json`, `frontend/components/ui/auth-page.js`, `frontend/app/login/page.js`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Refresh `http://localhost:3000/login` to see the animated `FloatingPaths` background, test password show/hide, and sign in with a valid account.
+
+---
+
+## UI Update: `Neural Access Login` (`MercuryLogin` Color Theme) (2026-12-25)
+
+- **What changed**: Integrated `@shivendra9795kumar`'s `Neural Access Login` (`MercuryLogin`) into `frontend/components/ui/neural-access-login.js` with its exact dark color theme (`#050505` background, `#e0e0e0`–`#888888` liquid mercury blobs, `#ffffff` accent, `rgba(255,255,255,0.5)` dimmed mono text), SVG `#askdb-gooey` filter, mousemove parallax, sliding underline inputs (`input-glow`), and gooey hover submit button (`Initialize Stream`). Replaced `Math.random()` blob placement with deterministic positions so Next.js 16 prerendering stays clean. Wired into `frontend/app/login/page.js` with AskDB's real `POST /api/auth/login`, password show/hide toggle, error display, and subtle footer labels. No backend code or APIs changed.
+- **Why**: User asked to switch the login page to `Neural Access Login` and copy its color theme.
+- **Files**: `frontend/components/ui/neural-access-login.js`, `frontend/app/login/page.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Refresh `http://localhost:3000/login`, move the mouse to check blob parallax, focus inputs for the slide & mercury underline glow, toggle password visibility, and sign in with a valid account.
