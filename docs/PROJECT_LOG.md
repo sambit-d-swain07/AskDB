@@ -266,3 +266,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/components/RoleShell.js`, `frontend/components/ui/ruixen-moon-chat.js`, `frontend/app/chat/page.js`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Refresh `http://localhost:3000/chat`, verify centered hero spacing and single-row pill composer, test sidebar search/collapse toggles, and submit a question to verify the `760px` reading column alignment.
+
+---
+
+## UI Fix: Restore Normal Ruixen Moon Text Box (2026-12-25)
+
+- **What changed**: Restored the normal rectangular multi-line Ruixen Moon frosted-glass text box (`rounded-xl border border-neutral-700/80 bg-black/60 backdrop-blur-md` with bottom button row) while keeping all ChatGPT sidebar/header spacing and the `max-w-[760px]` column alignment.
+- **Why**: User asked to keep the text box normal instead of the single-row pill bar.
+- **Files**: `frontend/components/ui/ruixen-moon-chat.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Refresh `http://localhost:3000/chat` and confirm the normal frosted-glass text box renders with the ChatGPT spacing around it.
