@@ -328,3 +328,16 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **How to test**: Open the Vercel production URL to confirm the app loads; set `BACKEND_URL` in Vercel Project Settings once the FastAPI backend is deployed on Render/Railway, then redeploy.
 - **Custom subdomain**: Assigned and attached `https://askdb-sambit.vercel.app` to the Vercel `frontend` project (`askdb.vercel.app` was already taken by another account).
 - **Bug & fix**: Git-triggered Vercel build failed with `Couldn't find any 'pages' or 'app' directory` because the project's Root Directory was unset (monorepo root `d:\AskDB` has Next.js inside `frontend/`). Set `rootDirectory` to `"frontend"` via Vercel API so GitHub auto-deploys build cleanly.
+
+---
+
+## Deployment: FastAPI Backend Live on Vercel (2026-12-25)
+
+- **What changed**: Added `backend/api/index.py`, `backend/vercel.json`, and `backend/.vercelignore` to run FastAPI on Vercel's Python runtime (`@vercel/python`). Created Vercel project `askdb-backend` (`rootDirectory: "backend"`), uploaded runtime env vars securely from `backend/.env` (never committed/printed, with `ENV=production`), deployed live to `https://askdb-backend.vercel.app`, verified `GET /api/health` returns `{"status":"ok"}`, and set `BACKEND_URL=https://askdb-backend.vercel.app` on the `frontend` Vercel project.
+- **Why**: User asked to deploy the backend live on Vercel as well (no Render/Railway/Fly CLI was installed).
+- **Files**: `backend/api/index.py`, `backend/vercel.json`, `backend/.vercelignore`, `backend/.gitignore`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**:
+  - **Bug**: Running `vercel --prod` from inside `backend/` after setting `rootDirectory: "backend"` failed with `The specified Root Directory "backend" does not exist`.
+  - **Cause**: CLI uploaded `backend/` as the root while Vercel looked for a nested `backend/` directory.
+  - **Fix**: Pushed to GitHub (`61c98ee`) so Vercel's Git integration built inside `rootDirectory: "backend"` cleanly (`READY` in ~21s).
+- **How to test**: `vercel curl https://askdb-backend.vercel.app/api/health` returns `{"status":"ok"}`. Disable Deployment Protection on `askdb-backend` in Vercel Project Settings so the `frontend` proxy can reach `/api/*` publicly.
