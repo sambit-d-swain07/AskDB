@@ -180,3 +180,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/app/login/page.js`, `frontend/app/globals.css`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Run `npm run build` in `frontend/`, open `http://localhost:3000/login`, verify desktop split-screen and mobile collapse, toggle password visibility, and sign in with a valid account.
+
+---
+
+## UI Update: `auth-page` with `framer-motion` `FloatingPaths` (2026-12-25)
+
+- **What changed**: Installed `framer-motion` and integrated a JavaScript adaptation of `@shaban`'s `auth-page` (`frontend/components/ui/auth-page.js`) with the 36-path concentric `FloatingPaths` animation (`position={1}` and `position={-1}`) tinted in AskDB's `#5b6ef5` accent. Wired into `frontend/app/login/page.js` with AskDB's real email/password login (`AtSignIcon`, `LockIcon`, show/hide password toggle, loading spinner, error alert, security note) and omitted unbacked Google/Apple/GitHub buttons. Replaced `Math.random()` in the snippet's transition duration with a deterministic formula so Next.js 16 prerendering stays clean.
+- **Why**: User shared the exact `auth-page` component code and asked for `/login` to match it.
+- **Files**: `frontend/package.json`, `frontend/package-lock.json`, `frontend/components/ui/auth-page.js`, `frontend/app/login/page.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Refresh `http://localhost:3000/login` to see the animated `FloatingPaths` background, test password show/hide, and sign in with a valid account.
