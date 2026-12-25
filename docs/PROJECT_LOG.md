@@ -296,3 +296,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/components/ui/gradient-mesh.js`, `frontend/components/ui/neural-access-login.js`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Run `npm run build` in `frontend/` and refresh `http://localhost:3000/login` to see the smooth looping Canvas2D mesh gradient behind the login form.
+
+---
+
+## UI Update: Match Login Gradient Mesh to Ruixen Moon Purple (2026-12-25)
+
+- **What changed**: Updated the Canvas2D blob colors in `frontend/components/ui/gradient-mesh.js` from monochrome silver to the deep violet/indigo tones from the Ruixen Moon chat glow (`#6d5bf7`, `#4c3fd4`, `#8b7cf8`, `#2e2585`) over `#050505`.
+- **Why**: User asked to use the purple glow color from `/chat` in the dynamic `/login` background.
+- **Files**: `frontend/components/ui/gradient-mesh.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Refresh `http://localhost:3000/login` and verify the animated purple/indigo gradient mesh matches `/chat`.

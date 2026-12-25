@@ -3,10 +3,11 @@
 import { useEffect, useRef } from "react";
 
 const DEFAULT_BLOBS = [
-  { color: "rgba(224, 224, 224, 0.24)", fx: 1, fy: 2, px: 0.0, py: 0.8, radius: 0.58 },
-  { color: "rgba(161, 161, 170, 0.22)", fx: 2, fy: 1, px: 1.5, py: 0.2, radius: 0.54 },
-  { color: "rgba(113, 113, 122, 0.24)", fx: 1, fy: 3, px: 3.1, py: 2.0, radius: 0.5 },
-  { color: "rgba(255, 255, 255, 0.14)", fx: 2, fy: 2, px: 4.4, py: 1.1, radius: 0.44 },
+  // Deep violet / electric indigo palette matched to the Ruixen Moon chat glow
+  { color: "rgba(109, 91, 247, 0.34)", fx: 1, fy: 2, px: 0.0, py: 0.8, radius: 0.58 },
+  { color: "rgba(76, 63, 212, 0.30)", fx: 2, fy: 1, px: 1.5, py: 0.2, radius: 0.54 },
+  { color: "rgba(139, 124, 248, 0.24)", fx: 1, fy: 3, px: 3.1, py: 2.0, radius: 0.5 },
+  { color: "rgba(46, 37, 133, 0.32)", fx: 2, fy: 2, px: 4.4, py: 1.1, radius: 0.48 },
 ];
 
 /**
