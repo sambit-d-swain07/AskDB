@@ -8,5 +8,6 @@ google-genai
 pyjwt
 pwdlib[argon2]
 python-dotenv
+faker
 pytest
 httpx
