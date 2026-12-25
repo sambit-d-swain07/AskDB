@@ -1,17 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-
-// Deterministic blob positions matching the original MercuryLogin ranges
-// (avoids Math.random() prerender issues in Next.js 16 Cache Components).
-const BLOBS_DATA = [
-  { size: 280, left: 12, top: 14, animationDelay: -3, animationDuration: 19 },
-  { size: 210, left: 72, top: 18, animationDelay: -11, animationDuration: 24 },
-  { size: 320, left: 58, top: 62, animationDelay: -6, animationDuration: 28 },
-  { size: 190, left: 20, top: 68, animationDelay: -15, animationDuration: 21 },
-  { size: 240, left: 42, top: 34, animationDelay: -9, animationDuration: 26 },
-  { size: 175, left: 82, top: 76, animationDelay: -17, animationDuration: 18 },
-];
+import { useState } from "react";
+import { GradientMesh } from "@/components/ui/gradient-mesh";
 
 export function NeuralAccessLogin({
   email,
@@ -23,25 +13,6 @@ export function NeuralAccessLogin({
   submitting = false,
 }) {
   const [showPassword, setShowPassword] = useState(false);
-  const blobRefs = useRef([]);
-
-  useEffect(() => {
-    const handleMouseMove = (e) => {
-      const x = e.clientX / window.innerWidth;
-      const y = e.clientY / window.innerHeight;
-
-      blobRefs.current.forEach((blob, index) => {
-        if (blob) {
-          const speed = (index + 1) * 20;
-          blob.style.marginLeft = `${x * speed}px`;
-          blob.style.marginTop = `${y * speed}px`;
-        }
-      });
-    };
-
-    document.addEventListener("mousemove", handleMouseMove);
-    return () => document.removeEventListener("mousemove", handleMouseMove);
-  }, []);
 
   return (
     <div className="mercury-wrapper">
@@ -302,25 +273,7 @@ export function NeuralAccessLogin({
         </defs>
       </svg>
 
-      <div className="mercury-stage">
-        {BLOBS_DATA.map((data, index) => (
-          <div
-            key={index}
-            ref={(el) => {
-              blobRefs.current[index] = el;
-            }}
-            className="mercury-blob"
-            style={{
-              width: `${data.size}px`,
-              height: `${data.size}px`,
-              left: `${data.left}%`,
-              top: `${data.top}%`,
-              animationDelay: `${data.animationDelay}s`,
-              animationDuration: `${data.animationDuration}s`,
-            }}
-          />
-        ))}
-      </div>
+      <GradientMesh background="#050505" loopSeconds={18} />
 
       <main className="mercury-auth-container">
         <header className="mercury-header">

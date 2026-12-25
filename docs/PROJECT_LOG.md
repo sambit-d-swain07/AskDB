@@ -286,3 +286,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `docs/PROJECT_LOG.md` (database data operation only; no code changed).
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Refresh `http://localhost:3000/chat` — the sidebar history list is now empty.
+
+---
+
+## UI Update: Canvas2D Gradient Mesh Background on Login Page (2026-12-25)
+
+- **What changed**: Created a zero-dependency Canvas2D Lissajous looping mesh gradient background (`frontend/components/ui/gradient-mesh.js`) matched to the Mercury `#050505` / silver color theme and wired it into `frontend/components/ui/neural-access-login.js` replacing the CSS blob divs. Respects `prefers-reduced-motion`. Did not install Remotion or `zod` since the pasted snippet was only Remotion metadata (not a React browser render function).
+- **Why**: User requested a mesh gradient background for `/login`.
+- **Files**: `frontend/components/ui/gradient-mesh.js`, `frontend/components/ui/neural-access-login.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Run `npm run build` in `frontend/` and refresh `http://localhost:3000/login` to see the smooth looping Canvas2D mesh gradient behind the login form.
