@@ -103,6 +103,11 @@ function TurnAnswer({ turn, onClarify }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <VerdictBadge verdict={res.verdict} />
+          {res.assumption && (
+            <span className="rounded-full border border-indigo-400/35 bg-indigo-500/15 px-2.5 py-0.5 font-mono text-[10px] text-indigo-200">
+              Assumed default
+            </span>
+          )}
           {res.retried && (
             <span className="font-mono text-[10px] uppercase text-neutral-300">
               Retried once after schema fix
@@ -443,6 +448,9 @@ function ChatWorkspace({ user, resetKey, onReset }) {
         ];
 
   const isBusy = turns.some((t) => t.loading);
+  const lastTurn = turns[turns.length - 1];
+  const waitingForClarification =
+    !isBusy && lastTurn?.result?.verdict === "needs_clarification";
 
   async function runTurn(url, body, displayQuestion) {
     const id = nextIdRef.current++;
@@ -581,7 +589,11 @@ function ChatWorkspace({ user, resetKey, onReset }) {
           onSubmit={handleSubmit}
           onNewChat={onReset}
           loading={isBusy}
-          placeholder="Ask a follow-up"
+          placeholder={
+            waitingForClarification
+              ? "Type your reply or pick an option above..."
+              : "Ask a follow-up"
+          }
           compact
         />
       </div>

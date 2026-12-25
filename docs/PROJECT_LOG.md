@@ -364,3 +364,17 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/app/layout.js`, `frontend/app/globals.css`, `frontend/components/RoleShell.js`, `frontend/components/ui/ruixen-moon-chat.js`, `frontend/components/ui/neural-access-login.js`, `frontend/app/chat/page.js`, `frontend/components/ResultChart.js`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Run `npm run build` in `frontend/`, then open `https://askdb-sambit.vercel.app` on a phone (or Chrome DevTools mobile viewport `390×844`): verify no horizontal overflow, no iOS input zoom, drawer slides cleanly, bottom composer stays above the safe area/keyboard, and charts/tables fit smoothly.
+
+---
+
+## Fix: Multi-Turn Conversation Context, Typed Replies & 2-Clarification Cap (2026-12-26)
+
+- **What changed**: Added per-user `<conversation_context>` (original question, answered clarifications marked `DO NOT repeat`, last certified SQL, and clarifications remaining — never any data rows) to both `generate_sql_or_clarify` and `check_intent` in `backend/app/ai/generator.py`. Added optional `assumption` field to `AIResponse`. Updated `backend/app/chat/router.py` with `_load_session_context`, `MAX_CLARIFICATIONS = 2` (hard `force_answer=True` retry after 2 clarifications), exact duplicate-clarification detection, and support for typing replies/follow-ups directly in `/api/chat/ask` (including `"something else"`, `"show more"`, `"only electronics"`, `"now by month"`). Kept minimal UI updates in `frontend/app/chat/page.js` (clarification reply placeholder and `"Assumed default"` pill; **New chat** action stays in sidebar and composer). Aligned `check_intent` fallback model default to `GEMINI_MODEL` (`gemini-2.5-flash` if unset).
+- **Why**: Multi-turn chat previously lost context on typed replies and follow-ups, and could ask repeated clarifications indefinitely without a cap.
+- **Files**: `backend/app/ai/generator.py`, `backend/app/chat/router.py`, `backend/tests/test_conversation_context.py`, `frontend/app/chat/page.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**:
+  - **Bug**: Typing a reply (`"something else"`) or follow-up (`"only electronics"`) after a previous turn asked the question again (`"What would you like to know about the electronics category?"`) instead of continuing the conversation.
+  - **Cause**: Neither `build_prompt` nor `build_intent_prompt` received previous questions, clarifications, or `last_certified_sql`, and there was no `MAX_CLARIFICATIONS` cap or anti-repeat check.
+  - **Fix**: Built per-user session context from `query_history` (no data rows), passed it into both Gemini calls, added a hard 2-clarification limit with `force_answer=True` and stated assumptions, and enforced all 6 checks on every generated SQL.
+- **Known limitation observed in live test**: In employee test turn `E3.5` (`"best products"` → `"whatever"`), Gemini paraphrased the same question (`"What metric would you like to use to determine the best products?"`), bypassing exact-string duplicate matching; the hard 2-clarification cap then forced a certified default answer with a stated assumption on `E3.6`.
+- **How to test**: Run `pytest -v` in `backend/` (101 tests) and `npm run build` in `frontend/`. In `/chat`, ask an ambiguous question, type `"something else"` or pick an option, follow up with `"only electronics"` and `"now by month"`, and confirm all 6 checks pass.

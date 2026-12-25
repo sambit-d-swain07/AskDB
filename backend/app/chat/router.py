@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.ai import AIServiceError, check_intent, generate_sql_or_clarify
 from app.auth.dependencies import get_current_user
@@ -95,6 +95,88 @@ _EMPLOYEE_RESTRICTED_PATTERN = re.compile(
 )
 
 
+MAX_CLARIFICATIONS = 2
+
+
+def _extract_clarify_question(checks: list[CertificationCheck]) -> str | None:
+    for c in checks:
+        if c.check_name == "clarification" and c.reason:
+            try:
+                parsed = json.loads(c.reason)
+                q = parsed.get("question")
+                if q:
+                    return str(q).strip()
+            except Exception:
+                return c.reason.strip()
+    return None
+
+
+def _normalize_text(text: str | None) -> str:
+    return re.sub(r"\s+", " ", (text or "").strip().lower())
+
+
+def _load_session_context(
+    db: Session,
+    user_id: int,
+    session_id: str,
+    *,
+    current_reply: str | None = None,
+) -> dict | None:
+    """Build per-user conversation context from query_history. Never includes data rows."""
+    rows = list(
+        db.scalars(
+            select(QueryHistory)
+            .options(selectinload(QueryHistory.checks))
+            .where(QueryHistory.user_id == user_id, QueryHistory.session_id == session_id)
+            .order_by(QueryHistory.id.asc())
+        ).all()
+    )
+    if not rows:
+        return None
+
+    last_certified_sql = next(
+        (r.sql for r in reversed(rows) if r.verdict == "certified" and r.sql),
+        None,
+    )
+
+    # Track clarifications only in the active chain since the last certified answer.
+    chain_start = 0
+    for idx, r in enumerate(rows):
+        if r.verdict == "certified":
+            chain_start = idx + 1
+    active_chain = rows[chain_start:]
+
+    clarifications: list[dict[str, str | None]] = []
+    for i, r in enumerate(active_chain):
+        if r.verdict == "needs_clarification":
+            asked = _extract_clarify_question(r.checks) or r.question
+            answer = None
+            if i + 1 < len(active_chain):
+                answer = active_chain[i + 1].question
+            elif current_reply:
+                answer = current_reply
+            clarifications.append({"asked": asked, "answer": answer})
+
+    clarification_count = len(clarifications)
+    remaining = max(0, MAX_CLARIFICATIONS - clarification_count)
+    original_question = active_chain[0].question if active_chain else rows[0].question
+
+    recent_turns = [
+        {"question": r.question, "verdict": r.verdict}
+        for r in rows[-6:]
+    ]
+
+    return {
+        "original_question": original_question,
+        "clarifications": clarifications,
+        "clarification_count": clarification_count,
+        "clarifications_remaining": remaining,
+        "asked_questions_norm": {_normalize_text(c["asked"]) for c in clarifications},
+        "last_certified_sql": last_certified_sql,
+        "recent_turns": recent_turns,
+    }
+
+
 def _should_retry_schema_only(checks: list[dict]) -> str | None:
     by_name = {c["name"]: c for c in checks}
     safety_ok = by_name.get("safety", {}).get("passed", False)
@@ -112,6 +194,7 @@ def _run_full_pipeline(
     *,
     session_id: str,
     original_question: str | None = None,
+    conversation_context: dict | None = None,
 ) -> dict:
     business_terms = _load_business_terms(db, current_user.role)
     stored_question = original_question or question
@@ -134,6 +217,7 @@ def _run_full_pipeline(
             "verdict": "rejected",
             "sql": None,
             "explanation": reason,
+            "assumption": None,
             "checks": checks,
             "history_id": history_id,
             "session_id": session_id,
@@ -161,14 +245,33 @@ def _run_full_pipeline(
             "verdict": "rejected",
             "sql": None,
             "explanation": reason,
+            "assumption": None,
             "checks": checks,
             "history_id": history_id,
             "session_id": session_id,
             "retried": False,
         }
 
+    remaining = (
+        conversation_context.get("clarifications_remaining", MAX_CLARIFICATIONS)
+        if conversation_context
+        else MAX_CLARIFICATIONS
+    )
+    asked_norm = (
+        conversation_context.get("asked_questions_norm", set())
+        if conversation_context
+        else set()
+    )
+    force_answer = remaining <= 0
+
     try:
-        ai_resp = generate_sql_or_clarify(question, current_user.role, business_terms)
+        ai_resp = generate_sql_or_clarify(
+            question,
+            current_user.role,
+            business_terms,
+            conversation_context=conversation_context,
+            force_answer=force_answer,
+        )
     except AIServiceError as exc:
         _save_attempt(
             db,
@@ -180,6 +283,61 @@ def _run_full_pipeline(
             checks=[{"name": "ai", "passed": False, "reason": exc.message}],
         )
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+    # Guardrail: never repeat an already-asked clarification and never exceed MAX_CLARIFICATIONS.
+    if ai_resp.type == "clarify":
+        is_repeat = _normalize_text(ai_resp.question) in asked_norm
+        if force_answer or is_repeat:
+            try:
+                forced_resp = generate_sql_or_clarify(
+                    question,
+                    current_user.role,
+                    business_terms,
+                    conversation_context=conversation_context,
+                    force_answer=True,
+                )
+            except AIServiceError as exc:
+                _save_attempt(
+                    db,
+                    user_id=current_user.id,
+                    session_id=session_id,
+                    question=stored_question,
+                    sql="",
+                    verdict="rejected",
+                    checks=[{"name": "ai", "passed": False, "reason": exc.message}],
+                )
+                raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+            if forced_resp.type == "sql":
+                ai_resp = forced_resp
+                if not ai_resp.assumption:
+                    ai_resp.assumption = "Answered using a sensible default after clarification limit was reached."
+            else:
+                reason = (
+                    "Could not generate a clear SQL query after reaching the clarification limit. "
+                    "Please rephrase with the exact metric or filter you want."
+                )
+                checks = [{"name": "clarification", "passed": False, "reason": reason}]
+                history_id = _save_attempt(
+                    db,
+                    user_id=current_user.id,
+                    session_id=session_id,
+                    question=stored_question,
+                    sql="",
+                    verdict="rejected",
+                    checks=checks,
+                )
+                return {
+                    "type": "rejected",
+                    "verdict": "rejected",
+                    "sql": None,
+                    "explanation": reason,
+                    "assumption": None,
+                    "checks": checks,
+                    "history_id": history_id,
+                    "session_id": session_id,
+                    "retried": False,
+                }
 
     if ai_resp.type == "clarify":
         clarify_reason = json.dumps(
@@ -201,12 +359,14 @@ def _run_full_pipeline(
             "options": ai_resp.options,
             "sql": None,
             "explanation": ai_resp.question,
+            "assumption": None,
             "checks": [],
             "history_id": history_id,
             "session_id": session_id,
             "retried": False,
         }
 
+    assumption = (ai_resp.assumption or "").strip() or None
     sql = ai_resp.sql or ""
     core_passed, checks = certify_sql(sql, current_user.role)
     retried = False
@@ -230,6 +390,8 @@ def _run_full_pipeline(
                     current_user.role,
                     business_terms,
                     schema_feedback=schema_reason,
+                    conversation_context=conversation_context,
+                    force_answer=force_answer,
                 )
             except AIServiceError as exc:
                 _save_attempt(
@@ -265,12 +427,14 @@ def _run_full_pipeline(
                     "options": retry_resp.options,
                     "sql": None,
                     "explanation": retry_resp.question,
+                    "assumption": None,
                     "checks": [],
                     "history_id": history_id,
                     "session_id": session_id,
                     "retried": True,
                 }
 
+            assumption = (retry_resp.assumption or "").strip() or assumption
             sql = retry_resp.sql or ""
             core_passed, checks = certify_sql(sql, current_user.role)
 
@@ -291,17 +455,22 @@ def _run_full_pipeline(
             "verdict": "rejected",
             "sql": sql,
             "explanation": explanation,
+            "assumption": assumption,
             "checks": checks,
             "history_id": history_id,
             "session_id": session_id,
             "retried": retried,
         }
 
-    # Run Phase 6 certification checks: business_logic, cost (EXPLAIN JSON), intent (separate Gemini call)
+    # Run all remaining certification checks: business_logic, cost (EXPLAIN JSON), intent (separate Gemini call)
     biz_check = check_business_logic(sql, business_terms)
     cost_check = check_cost(sql, current_user.role)
     intent_check, intent_explanation = check_intent(
-        question, sql, current_user.role, business_terms
+        question,
+        sql,
+        current_user.role,
+        business_terms,
+        conversation_context=conversation_context,
     )
     all_checks = [*checks, biz_check, cost_check, intent_check]
     all_passed = all(c["passed"] for c in all_checks)
@@ -327,6 +496,7 @@ def _run_full_pipeline(
             "verdict": "rejected",
             "sql": sql,
             "explanation": explanation,
+            "assumption": assumption,
             "checks": all_checks,
             "history_id": history_id,
             "session_id": session_id,
@@ -353,11 +523,20 @@ def _run_full_pipeline(
             detail="Query execution failed or timed out.",
         )
 
+    final_explanation = intent_explanation
+    if assumption:
+        final_explanation = (
+            f"Assumption: {assumption} {intent_explanation}".strip()
+            if intent_explanation
+            else f"Assumption: {assumption}"
+        )
+
     return {
         "type": "result",
         "verdict": "certified",
         "sql": sql,
-        "explanation": intent_explanation,
+        "explanation": final_explanation,
+        "assumption": assumption,
         "checks": all_checks,
         "columns": result["columns"],
         "rows": result["rows"],
@@ -382,6 +561,7 @@ def ask_question(
             detail="Question cannot be empty.",
         )
     sid = (payload.session_id or "").strip() or uuid.uuid4().hex
+    context = None
     if payload.session_id:
         foreign_row = db.scalar(
             select(QueryHistory.id)
@@ -393,7 +573,16 @@ def ask_question(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Conversation session not found.",
             )
-    return _run_full_pipeline(question, current_user, db, session_id=sid)
+        context = _load_session_context(
+            db, current_user.id, sid, current_reply=question
+        )
+    return _run_full_pipeline(
+        question,
+        current_user,
+        db,
+        session_id=sid,
+        conversation_context=context,
+    )
 
 
 @chat_router.post("/clarify")
@@ -428,6 +617,7 @@ def clarify_question(
         orig.session_id = sid
         db.commit()
 
+    context = _load_session_context(db, current_user.id, sid, current_reply=choice)
     combined_question = f"{orig.question} (Clarification: {choice})"
     return _run_full_pipeline(
         combined_question,
@@ -435,4 +625,5 @@ def clarify_question(
         db,
         session_id=sid,
         original_question=combined_question,
+        conversation_context=context,
     )
