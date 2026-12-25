@@ -327,3 +327,4 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Open the Vercel production URL to confirm the app loads; set `BACKEND_URL` in Vercel Project Settings once the FastAPI backend is deployed on Render/Railway, then redeploy.
 - **Custom subdomain**: Assigned and attached `https://askdb-sambit.vercel.app` to the Vercel `frontend` project (`askdb.vercel.app` was already taken by another account).
+- **Bug & fix**: Git-triggered Vercel build failed with `Couldn't find any 'pages' or 'app' directory` because the project's Root Directory was unset (monorepo root `d:\AskDB` has Next.js inside `frontend/`). Set `rootDirectory` to `"frontend"` via Vercel API so GitHub auto-deploys build cleanly.
