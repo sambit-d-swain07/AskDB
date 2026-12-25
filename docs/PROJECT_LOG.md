@@ -256,3 +256,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/components/RoleShell.js`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Refresh `http://localhost:3000/chat` and confirm `Home` and `History` are gone from the left sidebar.
+
+---
+
+## UI Refinement: Match ChatGPT Spacing & Alignment (2026-12-25)
+
+- **What changed**: Aligned `RoleShell.js`, `ruixen-moon-chat.js`, and `/chat` to ChatGPT's spacing and proportions while keeping the Ruixen Moon backdrop: `260px` collapsible desktop sidebar with minimal header (`AskDB`, search toggle, collapse toggle), tight `New chat` + admin links, clean `Today` / `Previous 7 Days` / `Earlier` chat list, slim borderless bottom user row, `h-12` minimal top bar, vertically centered empty hero (`What's on the agenda today?` tightly above a single-row `rounded-[28px]` `max-w-[760px]` pill composer), and matching `max-w-[760px]` conversation reading column.
+- **Why**: User asked to copy the spacing and alignment of the ChatGPT UI.
+- **Files**: `frontend/components/RoleShell.js`, `frontend/components/ui/ruixen-moon-chat.js`, `frontend/app/chat/page.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Refresh `http://localhost:3000/chat`, verify centered hero spacing and single-row pill composer, test sidebar search/collapse toggles, and submit a question to verify the `760px` reading column alignment.

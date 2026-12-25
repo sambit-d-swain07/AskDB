@@ -405,19 +405,13 @@ function ChatWorkspace({ user, resetKey, onReset }) {
   if (turns.length === 0) {
     return (
       <div
-        className="askdb-scroll flex h-full w-full flex-col items-center overflow-y-auto bg-cover bg-center px-4 py-8 sm:px-8"
+        className="askdb-scroll flex h-full w-full flex-col items-center justify-center overflow-y-auto bg-cover bg-center px-4 pb-16 sm:px-6"
         style={moonBgStyle}
       >
-        <div className="flex flex-1 flex-col items-center justify-center text-center">
-          <h1 className="text-4xl font-semibold text-white drop-shadow-sm">
-            AskDB AI
+        <div className="w-full max-w-[760px] text-center">
+          <h1 className="mb-7 text-[28px] font-medium tracking-tight text-white drop-shadow-sm sm:text-[32px]">
+            What&apos;s on the agenda today?
           </h1>
-          <p className="mt-2 text-neutral-200">
-            Ask business questions in English — certified, read-only SQL below.
-          </p>
-        </div>
-
-        <div className="mb-[12vh] w-full">
           <RuixenMoonComposer
             value={question}
             onChange={setQuestion}
@@ -436,12 +430,12 @@ function ChatWorkspace({ user, resetKey, onReset }) {
       style={moonBgStyle}
     >
       {/* Independently scrolling conversation thread */}
-      <div className="askdb-scroll min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
-        <div className="mx-auto w-full max-w-3xl space-y-6">
+      <div className="askdb-scroll min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+        <div className="mx-auto w-full max-w-[760px] space-y-6">
           {turns.map((turn) => (
-            <div key={turn.id} className="space-y-3">
+            <div key={turn.id} className="space-y-4">
               <div className="flex justify-end">
-                <p className="max-w-[85%] rounded-2xl border border-neutral-600/70 bg-black/65 px-4 py-2.5 text-sm leading-6 text-white backdrop-blur-md">
+                <p className="max-w-[80%] rounded-3xl border border-white/15 bg-black/60 px-5 py-2.5 text-[15px] leading-6 text-white backdrop-blur-md">
                   {turn.question}
                 </p>
               </div>
@@ -452,15 +446,15 @@ function ChatWorkspace({ user, resetKey, onReset }) {
         </div>
       </div>
 
-      {/* Fixed bottom frosted-glass prompt input footer */}
-      <div className="shrink-0 border-t border-white/10 bg-black/45 px-4 pb-5 pt-4 backdrop-blur-md sm:px-8">
+      {/* Fixed bottom pill prompt composer aligned to reading column */}
+      <div className="shrink-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent px-4 pb-5 pt-3 backdrop-blur-[2px] sm:px-6">
         <RuixenMoonComposer
           value={question}
           onChange={setQuestion}
           onSubmit={handleSubmit}
           onNewChat={onReset}
           loading={isBusy}
-          placeholder="Ask a follow-up question..."
+          placeholder="Ask a follow-up"
           compact
         />
       </div>
