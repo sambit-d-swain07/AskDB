@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg[binary]
+alembic
+sqlglot
+google-genai
+pyjwt
+pwdlib[argon2]
+python-dotenv
+pytest
+httpx
