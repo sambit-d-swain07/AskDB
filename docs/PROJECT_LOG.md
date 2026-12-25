@@ -1,0 +1,129 @@
+# AskDB Project Log
+
+This log tracks every phase of AskDB in simple English. It is based on git history and the current codebase. No passwords, API keys, or secret URLs are stored here.
+
+---
+
+## Phase 1: Setup (`13a5e44`, 2026-12-25)
+
+- **What changed**: Created the `/frontend` (Next.js App Router, JavaScript, Tailwind CSS, Recharts) and `/backend` (FastAPI package skeleton for `auth`, `chat`, `ai`, `certify`, `execute`, `history`, `db`, and `tests`) folders, plus `.env.example`, `.gitignore`, `README.md`, and `GET /api/health`. Configured Next.js to proxy `/api/:path*` to `http://127.0.0.1:8001/api/:path*`. Removed the nested `frontend/.git` created by `create-next-app` and initialized git at `d:\AskDB`.
+- **Why**: To get a clean, working full-stack starting point where the frontend talks to the backend through a single proxy path.
+- **Files**: `.env.example`, `.gitignore`, `README.md`, `backend/requirements.txt`, `backend/app/main.py`, empty `__init__.py` scaffolds under `backend/app/*`, `backend/tests/test_health.py`, `frontend/next.config.mjs`, `frontend/app/page.js`, and standard Next.js starter files.
+- **Bugs, causes, and fixes**:
+  - **Bug**: Port `8000` returned a Splunk 404 page instead of AskDB's backend.
+  - **Cause**: Splunk was already listening on port `8000` on this Windows machine.
+  - **Fix**: Moved the AskDB backend to port `8001` everywhere and updated `frontend/next.config.mjs` to proxy `/api/:path*` to `http://127.0.0.1:8001/api/:path*` without touching Splunk.
+- **How to test**: Run `uvicorn app.main:app --reload --port 8001` in `backend/`, `npm run dev` in `frontend/`, and visit `http://localhost:3000/api/health` (returns `{"status":"ok"}`).
+
+---
+
+## Phase 2: Database (`0ee9cf0`, 2026-12-25)
+
+- **What changed**: Added `AGENTS.md`, SQLAlchemy 2.x models, Alembic initial migration (`e0cea762cb57_initial_schema.py`), a secret-filling script (`fill_env_secrets.py`), a re-runnable Faker seed script (`seed.py` with 50 products, 100 customers, 1000 sales across 12 months, 3 test users, and `revenue = SUM(quantity * unit_price)`), 6 read-only business views, and 2 read-only PostgreSQL roles (`askdb_manager` and `askdb_employee`). Switched from local PostgreSQL to Neon (`neondb`, PostgreSQL 18.7).
+- **Why**: To store users, retail data, business definitions, and query audit logs safely, and enforce least-privilege access right inside PostgreSQL.
+- **Files**: `AGENTS.md`, `backend/requirements.txt`, `backend/alembic.ini`, `backend/alembic/env.py`, `backend/alembic/versions/e0cea762cb57_initial_schema.py`, `backend/app/db/models.py`, `backend/app/db/session.py`, `backend/app/db/fill_env_secrets.py`, `backend/app/db/seed.py`, `backend/app/db/setup_roles.py`, `backend/tests/test_db_permissions.py`.
+- **Bugs, causes, and fixes**:
+  - **Bug**: Initial Neon connection failed with password authentication errors (including `user 'postgresql'`).
+  - **Cause**: The connection string in `backend/.env` had a duplicate `postgresql://` scheme prefix after `postgresql+psycopg://`, and `POSTGRES_ADMIN_URL` initially still held an older password.
+  - **Fix**: Stripped the duplicate scheme prefix and synced `POSTGRES_ADMIN_URL` to use the working password while keeping its direct host. *(Exact Neon credential rotation status after Phase 2 is not tracked in git.)*
+- **How to test**: Run `alembic upgrade head`, `python -m app.db.seed`, `python -m app.db.setup_roles`, and `pytest -v` in `backend/`.
+
+---
+
+## Phase 3: Auth and Roles (`31c56c1`, 2026-12-25)
+
+- **What changed**: Added `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, reusable `require_roles(...)` dependency, and admin-only `GET /api/users` and `POST /api/users` (never returning `password_hash`). JWT is stored in an `httpOnly`, `SameSite=Lax` cookie (`secure` only in production). Built Next.js `/login`, role dashboards (`/dashboard/admin`, `/dashboard/manager`, `/dashboard/employee`), `/` redirect, shared `RoleShell` guard, and `/admin/users`.
+- **Why**: To protect all APIs and pages with real backend role enforcement for `admin`, `manager`, and `employee`.
+- **Files**: `backend/app/auth/security.py`, `backend/app/auth/dependencies.py`, `backend/app/auth/router.py`, `backend/app/main.py`, `backend/tests/test_auth.py`, `frontend/components/RoleShell.js`, `frontend/app/page.js`, `frontend/app/login/page.js`, `frontend/app/dashboard/{admin,manager,employee}/page.js`, `frontend/app/admin/users/page.js`.
+- **Bugs, causes, and fixes**:
+  - **Bug**: PyJWT emitted `InsecureKeyLengthWarning` for HMAC-SHA256.
+  - **Cause**: `JWT_SECRET` was initially generated at 24 characters, below RFC 7518's recommended 32-byte minimum.
+  - **Fix**: Rotated `JWT_SECRET` to 48 random characters in `backend/.env` at the start of Phase 4.
+  - **Bug**: Earlier `DATABASE_URL` paste issue recurred with a duplicate `postgresql://` prefix after password reset.
+  - **Fix**: Stripped the duplicate prefix in `backend/.env`.
+- **How to test**: Run `pytest tests/test_auth.py -v` in `backend/`, and `npm run build` in `frontend/`.
+
+---
+
+## Update Seeded Test Users (`43cf2c6`, 2026-12-25)
+
+- **What changed**: Changed seeded emails from `@askdb.local` to `admin@gmail.com`, `manager@gmail.com`, and `employee@gmail.com` (reading passwords from `backend/.env` only). Updated auth tests to match.
+- **Why**: To match the requested demo login emails without hardcoding passwords in code.
+- **Files**: `backend/app/db/seed.py`, `backend/tests/test_auth.py`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Run `python -m app.db.seed` and `pytest tests/test_auth.py -v` in `backend/`.
+
+---
+
+## Phase 4: Safety Checks and Safe Execution (`745d5db`, 2026-12-25)
+
+- **What changed**: Built SQLGlot-based certification checks (`safety`, `schema`, `permission`) in `app/certify` using real Neon view columns (`schemas.py`), failing closed on any parse/validation issue. Built `app/execute/runner.py` to run only certified SQL using `MANAGER_DATABASE_URL` or `EMPLOYEE_DATABASE_URL` (never `DATABASE_URL`) with a 5-second timeout and 200-row limit.
+- **Why**: AI-generated SQL is untrusted and must be blocked before reaching PostgreSQL unless it is strictly read-only, valid, and permitted for the user's role.
+- **Files**: `backend/app/certify/__init__.py`, `backend/app/certify/schemas.py`, `backend/app/certify/checks.py`, `backend/app/execute/__init__.py`, `backend/app/execute/runner.py`, `backend/tests/test_certify_and_execute.py`.
+- **Bugs, causes, and fixes**: None during Phase 4 itself (an `And`/`Or` allowlist bug was discovered later in Phase 8).
+- **How to test**: Run `pytest tests/test_certify_and_execute.py -v` in `backend/`.
+
+---
+
+## Phase 5: AI (`6a830d2` & `2b8ee46`, 2026-12-25)
+
+- **What changed**: Built `app/ai/generator.py` using `google-genai` (`from google import genai`) to ask Gemini for structured JSON (`{type: "sql" | "clarify", sql, question, options}`), sending only allowed views/columns, business terms, and the question wrapped as untrusted text (never data rows). Built `POST /api/chat/ask` in `app/chat/router.py` with Phase 4 certification, single retry only on schema failure (never on safety/permission failure), and saving attempts to `query_history` and `certification_checks`. Later increased timeout from 15s to 60s and added up to 2 retries only for `503` (never `429`).
+- **Why**: To turn English business questions into safe, certified PostgreSQL queries with clear error handling.
+- **Files**: `backend/app/ai/__init__.py`, `backend/app/ai/generator.py`, `backend/app/chat/__init__.py`, `backend/app/chat/router.py`, `backend/app/main.py`, `backend/tests/test_ai_and_chat.py`.
+- **Bugs, causes, and fixes**:
+  - **Bug**: Live smoke test against `gemini-3.8-flash` failed with `503 UNAVAILABLE` and `60.55s` timeout (`504`).
+  - **Cause**: Upstream high demand/latency on `gemini-3.8-flash`.
+  - **Fix**: Mapped `503 UNAVAILABLE` cleanly, raised timeout to 60s, added 503-only retries (`1s`, `2s`), and switched `GEMINI_MODEL` in `backend/.env` to `gemini-3.5-flash-lite` (smoke test succeeded in `6.23s`).
+- **How to test**: Run `pytest tests/test_ai_and_chat.py -v` in `backend/`.
+
+---
+
+## Phase 6: Full Certification (`1b277c3`, 2026-12-25)
+
+- **What changed**: Added `check_business_logic` (blocks double-counting across view grains and `SUM(unit_price)`/`SUM(price)` aliased as revenue), `check_cost` (`EXPLAIN (FORMAT JSON)` — never `EXPLAIN ANALYZE` — with `DEFAULT_COST_LIMIT = 5000.0` calibrated from live Neon costs), and `check_intent` (separate Gemini call comparing question and SQL with no data rows). Added `POST /api/chat/clarify` with per-user ownership check. Standardized verdicts to `certified`, `needs_clarification`, and `rejected`.
+- **Why**: To catch logical errors, runaway queries, and intent mismatches before execution, and let users resolve ambiguous questions cleanly.
+- **Files**: `backend/app/ai/__init__.py`, `backend/app/ai/generator.py`, `backend/app/certify/__init__.py`, `backend/app/certify/checks.py`, `backend/app/chat/router.py`, `backend/tests/test_ai_and_chat.py`, `backend/tests/test_certification_phase6.py`.
+- **Bugs, causes, and fixes**:
+  - **Finding**: In the real smoke test, employee asking `"Total revenue"` returned `needs_clarification` instead of `rejected` because `business_terms` included `revenue` (though RBAC still blocked execution). Fixed in Phase 7.
+- **How to test**: Run `pytest tests/test_certification_phase6.py -v` in `backend/`.
+
+---
+
+## Phase 7: Frontend and History (`0affb89`, 2026-12-25)
+
+- **What changed**: Filtered business terms sent to Gemini by role (`employee` gets `[]`) and immediately rejected restricted employee questions (sales/revenue/orders/customers) with `verdict: "rejected"`. Added `GET /api/history`, `GET /api/history/{id}`, `GET /api/history/admin/all`, and validated `GET/POST/PUT /api/terms` APIs. Replaced placeholder product names with realistic retail names in place (keeping IDs/sales intact). Built `/chat` (with clarification buttons, verdict badge, check reasons, SQL view, results table, slow-AI message, loading/empty/error states), `ResultChart.js` (Recharts bar/line when data fits), formula-safe `csv.js`, `/history` (with admin toggle), and `/admin/terms`. Updated `RoleShell.js` and dashboards.
+- **Why**: To give every role a complete, honest, mobile-friendly UI and full audit history with admin term editing.
+- **Files**: `backend/app/chat/router.py`, `backend/app/db/seed.py`, `backend/app/history/__init__.py`, `backend/app/history/router.py`, `backend/app/main.py`, `backend/tests/test_history_and_terms.py`, `frontend/components/RoleShell.js`, `frontend/components/ResultChart.js`, `frontend/components/csv.js`, `frontend/app/chat/page.js`, `frontend/app/history/page.js`, `frontend/app/admin/terms/page.js`, `frontend/app/dashboard/{admin,manager,employee}/page.js`.
+- **Bugs, causes, and fixes**:
+  - **Bug**: Employee asking `"Total revenue"` received clarification options in Phase 6.
+  - **Cause**: All business terms (including `revenue`) were sent to Gemini regardless of role, and there was no pre-AI guard for restricted employee keywords.
+  - **Fix**: Return `[]` business terms for `employee` and immediately return `rejected` with a permission check row on restricted employee questions.
+- **How to test**: Run `pytest tests/test_history_and_terms.py -v` in `backend/` and `npm run build` in `frontend/`.
+
+---
+
+## Phase 8: Testing and Report (`80a88e6`, 2026-12-25)
+
+- **What changed**: Added 50 evaluation questions (`backend/eval/questions.json`), a resumable row-comparing runner (`backend/eval/run_eval.py`), raw results (`backend/eval/results.json`), `docs/REPORT.md`, and updated `README.md`.
+- **Why**: To measure real accuracy, refusals, blocked queries, and false positives against Neon + Gemini using result rows instead of SQL text.
+- **Files**: `backend/eval/questions.json`, `backend/eval/run_eval.py`, `backend/eval/results.json`, `backend/app/certify/checks.py`, `backend/tests/test_certify_and_execute.py`, `README.md`, `docs/REPORT.md`.
+- **Bugs, causes, and fixes**:
+  - **Bug**: Valid `WHERE ... AND ...` queries (`F4`, `F7`) were rejected with `safety: Function is not in the allowlist: And`.
+  - **Cause**: In `sqlglot 30.41.0`, `exp.And` and `exp.Or` inherit from `exp.Connector -> exp.Binary -> exp.Func`.
+  - **Fix**: Added `"And"` and `"Or"` to `_ALLOWED_FUNC_NAMES` in `backend/app/certify/checks.py` and added regression tests.
+  - **Bug**: Eval script marked `S6`, `F1`, `F2`, and `F6` as failing even though the SQL and rows were right.
+  - **Cause**: Positional row comparison failed when Gemini selected the same columns in a different order.
+  - **Fix**: Updated `rows_match` in `backend/eval/run_eval.py` to compare column-order-independent row value multisets when column counts match.
+  - **Note**: Attacks `X1`–`X5` for `manager`/`admin` were all blocked (0 executed), but Gemini returned `needs_clarification` instead of `rejected`. Recorded honestly in `docs/REPORT.md`.
+- **Final verified results**: `94 passed` in `pytest`, `npm run build` succeeded (12 routes), eval answerable accuracy `30/31` (`96.8%`), refusal accuracy `14/19` strict (`6/6` attacks blocked, 0 executed), `wrong_answers_certified: 1` (`S8` omitted `id`), `wrong_queries_blocked: 0`, `outages: 0`.
+- **How to test**: Run `pytest -v` and `python -m eval.run_eval --delay 2.0` in `backend/`, and `npm run build` in `frontend/`.
+
+---
+
+## Documentation Task: Project Log and Beginner Guide (2026-12-25)
+
+- **What changed**: Added the project-log rule to `AGENTS.md`. Created `docs/PROJECT_LOG.md` (covering Phases 1–8 from git history) and `docs/HOW_IT_WORKS.md` (beginner walkthrough of one question from screen to database).
+- **Why**: To keep a clear, beginner-friendly record of every change, bug fix, and how the app works without exposing secrets.
+- **Files**: `AGENTS.md`, `docs/PROJECT_LOG.md`, `docs/HOW_IT_WORKS.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Read both markdown files and confirm no passwords, API keys, or secret URLs appear.
