@@ -95,7 +95,7 @@ export function RuixenMoonComposer({
           }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="askdb-scroll min-h-[48px] w-full resize-none border-none bg-transparent px-4 py-3 text-sm text-white placeholder:text-neutral-400 focus:outline-none disabled:opacity-60"
+          className="askdb-scroll min-h-[48px] w-full resize-none border-none bg-transparent px-3.5 py-3 text-base text-white placeholder:text-neutral-400 focus:outline-none disabled:opacity-60 sm:px-4 sm:text-sm"
           style={{ overflowY: "auto" }}
         />
 
@@ -121,7 +121,7 @@ export function RuixenMoonComposer({
               type="button"
               onClick={triggerSubmit}
               disabled={!hasText || loading}
-              className={`flex items-center justify-center rounded-lg px-3 py-2 transition-colors ${
+              className={`flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg px-3 py-2 transition-colors sm:min-h-0 sm:min-w-0 ${
                 hasText && !loading
                   ? "bg-white text-black hover:bg-neutral-200"
                   : "cursor-not-allowed bg-neutral-700/80 text-neutral-400"

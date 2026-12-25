@@ -354,3 +354,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
   - **Cause**: `query_history` had no `session_id` column, and the sidebar fetched `GET /api/history` directly, rendering every individual attempt row as its own entry.
   - **Fix**: Grouped attempts by `session_id` in the backend while keeping every attempt logged in `query_history` and `certification_checks` for auditing, and switched the sidebar to `GET /api/history/sessions`.
 - **How to test**: Run `pytest -v` in `backend/` (97 passed), `npm run build` in `frontend/`, then in `/chat` send an ambiguous question, pick a clarification option, and send a follow-up. Confirm the left sidebar shows only **one** entry under Today, and clicking it reloads all turns in the thread.
+
+---
+
+## UI Polish: Mobile-Friendly Layout & Safe Areas (2026-12-26)
+
+- **What changed**: Added `viewport` export (`viewportFit: "cover"`, `themeColor: "#050505"`) in `frontend/app/layout.js`. Added `overscroll-behavior: none`, `-webkit-tap-highlight-color: transparent`, and momentum touch scrolling in `globals.css`. Switched `RoleShell.js` and `neural-access-login.js` from `100vh`/`h-screen` to `100dvh`/`h-dvh` with safe-area insets for notches and home indicators, capped the mobile drawer to `max-w-[85vw]`, enlarged mobile tap targets (`h-9 w-9` menu button, `min-h-[38px] min-w-[38px]` send button), changed the composer textarea to `text-base sm:text-sm` to prevent iOS Safari auto-zoom on focus, tightened mobile padding/text sizes on `/chat`, `/login`, and `ResultChart.js` (`h-52 sm:h-64`, `YAxis width={52}`).
+- **Why**: User requested making the app mobile friendly.
+- **Files**: `frontend/app/layout.js`, `frontend/app/globals.css`, `frontend/components/RoleShell.js`, `frontend/components/ui/ruixen-moon-chat.js`, `frontend/components/ui/neural-access-login.js`, `frontend/app/chat/page.js`, `frontend/components/ResultChart.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Run `npm run build` in `frontend/`, then open `https://askdb-sambit.vercel.app` on a phone (or Chrome DevTools mobile viewport `390×844`): verify no horizontal overflow, no iOS input zoom, drawer slides cleanly, bottom composer stays above the safe area/keyboard, and charts/tables fit smoothly.

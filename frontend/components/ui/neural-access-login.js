@@ -29,12 +29,14 @@ export function NeuralAccessLogin({
           color: var(--m-accent);
           font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
           min-height: 100vh;
+          min-height: 100dvh;
           width: 100%;
-          overflow: hidden;
+          overflow-x: hidden;
           display: flex;
           align-items: center;
           justify-content: center;
           position: relative;
+          padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
         }
 
         .mercury-wrapper * {
@@ -82,6 +84,21 @@ export function NeuralAccessLogin({
           width: 100%;
           max-width: 440px;
           padding: 40px;
+        }
+
+        @media (max-width: 480px) {
+          .mercury-auth-container {
+            padding: 28px 22px;
+          }
+          .mercury-header {
+            margin-bottom: 36px;
+          }
+          .mercury-header h1 {
+            font-size: 2.35rem;
+          }
+          .mercury-form-group:focus-within {
+            transform: translateX(4px);
+          }
         }
 
         .mercury-header {

@@ -16,6 +16,13 @@ export const metadata = {
   description: "Ask business questions in English and get certified, read-only answers from PostgreSQL.",
 };
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#050505",
+};
+
 export default function RootLayout({ children }) {
   return (
     <html

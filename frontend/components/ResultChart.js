@@ -60,36 +60,36 @@ export default function ResultChart({ columns, rows }) {
   };
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#0e0e10] p-5">
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-white">
+    <div className="rounded-2xl border border-white/10 bg-[#0e0e10] p-3.5 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold text-white sm:text-sm">
           {yKey} by {xKey}
         </h3>
         <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 font-mono text-[10px] uppercase text-[#e0e0e0]">
           {useLine ? "Line chart" : "Bar chart"}
         </span>
       </div>
-      <div className="h-64 w-full">
+      <div className="h-52 w-full sm:h-64">
         <ResponsiveContainer width="100%" height="100%">
           {useLine ? (
-            <LineChart data={chartData}>
+            <LineChart data={chartData} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-              <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: "rgba(255,255,255,0.55)" }} stroke="rgba(255,255,255,0.15)" />
-              <YAxis tick={{ fontSize: 11, fill: "rgba(255,255,255,0.55)" }} stroke="rgba(255,255,255,0.15)" />
+              <XAxis dataKey={xKey} tick={{ fontSize: 10, fill: "rgba(255,255,255,0.55)" }} stroke="rgba(255,255,255,0.15)" />
+              <YAxis width={52} tick={{ fontSize: 10, fill: "rgba(255,255,255,0.55)" }} stroke="rgba(255,255,255,0.15)" />
               <Tooltip contentStyle={tooltipStyle} />
               <Line
                 type="monotone"
                 dataKey={yKey}
                 stroke="#e0e0e0"
                 strokeWidth={2.5}
-                dot={{ r: 3.5, fill: "#ffffff" }}
+                dot={{ r: 3, fill: "#ffffff" }}
               />
             </LineChart>
           ) : (
-            <BarChart data={chartData}>
+            <BarChart data={chartData} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-              <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: "rgba(255,255,255,0.55)" }} stroke="rgba(255,255,255,0.15)" />
-              <YAxis tick={{ fontSize: 11, fill: "rgba(255,255,255,0.55)" }} stroke="rgba(255,255,255,0.15)" />
+              <XAxis dataKey={xKey} tick={{ fontSize: 10, fill: "rgba(255,255,255,0.55)" }} stroke="rgba(255,255,255,0.15)" />
+              <YAxis width={52} tick={{ fontSize: 10, fill: "rgba(255,255,255,0.55)" }} stroke="rgba(255,255,255,0.15)" />
               <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(255,255,255,0.05)" }} />
               <Bar dataKey={yKey} fill="#e0e0e0" radius={[6, 6, 0, 0]} />
             </BarChart>

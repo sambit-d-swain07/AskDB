@@ -98,7 +98,7 @@ function TurnAnswer({ turn, onClarify }) {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-      className="space-y-3 rounded-2xl border border-neutral-700/70 bg-black/55 p-4 backdrop-blur-md sm:p-5"
+      className="space-y-3 rounded-2xl border border-neutral-700/70 bg-black/55 p-3.5 backdrop-blur-md sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -159,7 +159,7 @@ function TurnAnswer({ turn, onClarify }) {
               <p className="text-sm text-neutral-300">Query returned 0 rows.</p>
             ) : (
               <div className="askdb-scroll overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full text-left text-xs sm:text-sm">
                   <thead>
                     <tr className="border-b border-neutral-700/80 font-mono text-[11px] uppercase tracking-wider text-neutral-400">
                       {res.columns.map((col) => (
@@ -531,7 +531,7 @@ function ChatWorkspace({ user, resetKey, onReset }) {
           transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           className="w-full max-w-[760px] text-center"
         >
-          <h1 className="mb-7 text-[28px] font-medium tracking-tight text-white drop-shadow-sm sm:text-[32px]">
+          <h1 className="mb-6 text-[24px] font-medium tracking-tight text-white drop-shadow-sm sm:mb-7 sm:text-[32px]">
             What&apos;s on the agenda today?
           </h1>
           <RuixenMoonComposer
@@ -562,7 +562,7 @@ function ChatWorkspace({ user, resetKey, onReset }) {
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 className="flex justify-end"
               >
-                <p className="max-w-[80%] rounded-3xl border border-white/15 bg-black/60 px-5 py-2.5 text-[15px] leading-6 text-white backdrop-blur-md">
+                <p className="max-w-[88%] break-words rounded-3xl border border-white/15 bg-black/60 px-4 py-2.5 text-[14.5px] leading-6 text-white backdrop-blur-md sm:max-w-[80%] sm:px-5 sm:text-[15px]">
                   {turn.question}
                 </p>
               </motion.div>
@@ -573,8 +573,8 @@ function ChatWorkspace({ user, resetKey, onReset }) {
         </div>
       </div>
 
-      {/* Fixed bottom pill prompt composer aligned to reading column */}
-      <div className="shrink-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent px-4 pb-5 pt-3 backdrop-blur-[2px] sm:px-6">
+      {/* Fixed bottom prompt composer aligned to reading column */}
+      <div className="shrink-0 bg-gradient-to-t from-black/75 via-black/45 to-transparent px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-[2px] sm:px-6 sm:pb-5 sm:pt-3">
         <RuixenMoonComposer
           value={question}
           onChange={setQuestion}

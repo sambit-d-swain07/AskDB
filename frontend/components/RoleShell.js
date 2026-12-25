@@ -143,7 +143,7 @@ export default function RoleShell({
 
   if (loading || !user) {
     return (
-      <main className="flex h-screen items-center justify-center bg-[#050505] font-mono text-xs uppercase tracking-widest text-white/50">
+      <main className="flex h-dvh items-center justify-center bg-[#050505] font-mono text-xs uppercase tracking-widest text-white/50">
         Checking session...
       </main>
     );
@@ -291,7 +291,7 @@ export default function RoleShell({
       </div>
 
       {/* Slim borderless user footer matching ChatGPT */}
-      <div className="shrink-0 border-t border-white/[0.06] px-2.5 py-2.5">
+      <div className="shrink-0 border-t border-white/[0.06] px-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5">
         <div className="flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-white/[0.05]">
           <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-semibold text-white">
             {initials}
@@ -314,7 +314,7 @@ export default function RoleShell({
   );
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#050505] text-white">
+    <div className="flex h-dvh w-full overflow-hidden bg-[#050505] text-white">
       {/* Desktop Sidebar */}
       <AnimatePresence initial={false}>
         {sidebarOpen && (
@@ -323,7 +323,7 @@ export default function RoleShell({
             animate={{ width: 260, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="hidden h-screen shrink-0 overflow-hidden border-r border-white/[0.07] lg:block"
+            className="hidden h-dvh shrink-0 overflow-hidden border-r border-white/[0.07] lg:block"
           >
             <div className="h-full w-[260px]">{sidebarContent}</div>
           </motion.aside>
@@ -343,11 +343,11 @@ export default function RoleShell({
               onClick={() => setDrawerOpen(false)}
             />
             <motion.aside
-              initial={{ x: -260 }}
+              initial={{ x: -280 }}
               animate={{ x: 0 }}
-              exit={{ x: -260 }}
+              exit={{ x: -280 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="relative z-10 h-full w-[260px] border-r border-white/[0.07] bg-[#08080a] shadow-2xl"
+              className="relative z-10 h-dvh w-[272px] max-w-[85vw] border-r border-white/[0.07] bg-[#08080a] pt-[env(safe-area-inset-top)] shadow-2xl"
             >
               {sidebarContent}
             </motion.aside>
@@ -356,16 +356,16 @@ export default function RoleShell({
       </AnimatePresence>
 
       {/* Main Column */}
-      <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden bg-[#050505]">
-        <header className="flex h-12 shrink-0 items-center justify-between px-3 sm:px-4">
+      <div className="flex h-dvh min-w-0 flex-1 flex-col overflow-hidden bg-[#050505]">
+        <header className="flex h-12 shrink-0 items-center justify-between px-3 pt-[env(safe-area-inset-top)] sm:px-4">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open menu"
-              className="grid h-8 w-8 place-items-center rounded-lg text-white/70 transition-all hover:bg-white/10 active:scale-95 lg:hidden"
+              className="grid h-9 w-9 place-items-center rounded-lg text-white/75 transition-all hover:bg-white/10 active:scale-95 lg:hidden"
             >
-              <PanelLeftOpen className="h-4 w-4" />
+              <PanelLeftOpen className="h-4.5 w-4.5" />
             </button>
             {!sidebarOpen && (
               <button
@@ -389,7 +389,7 @@ export default function RoleShell({
             {typeof children === "function" ? children(user) : children}
           </main>
         ) : (
-          <main className="askdb-scroll min-h-0 flex-1 overflow-y-auto px-4 py-8 sm:px-8">
+          <main className="askdb-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-6 sm:px-8 sm:py-8">
             <div className="mx-auto w-full max-w-5xl">
               {title && (
                 <h1 className="text-2xl font-semibold tracking-tight text-white">
