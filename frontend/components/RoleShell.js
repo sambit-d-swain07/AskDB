@@ -27,7 +27,7 @@ function groupHistory(items, nowMs) {
   const groups = { Today: [], "Previous 7 Days": [], Earlier: [] };
 
   for (const item of items) {
-    const ts = new Date(item.created_at).getTime();
+    const ts = new Date(item.updated_at || item.created_at).getTime();
     const age = nowMs - ts;
     if (age < oneDay) groups.Today.push(item);
     else if (age < sevenDays) groups["Previous 7 Days"].push(item);
@@ -93,7 +93,7 @@ export default function RoleShell({
         setUser(data);
         setLoading(false);
 
-        fetch("/api/history?limit=30", { credentials: "include" })
+        fetch("/api/history/sessions?limit=30", { credentials: "include" })
           .then((r) => (r.ok ? r.json() : []))
           .then((rows) => {
             if (active && Array.isArray(rows)) setRecent(rows);
@@ -109,6 +109,19 @@ export default function RoleShell({
     };
   }, [allowedRoles, router]);
 
+  useEffect(() => {
+    const refresh = () => {
+      fetch("/api/history/sessions?limit=30", { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((rows) => {
+          if (Array.isArray(rows)) setRecent(rows);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener("askdb:refresh-history", refresh);
+    return () => window.removeEventListener("askdb:refresh-history", refresh);
+  }, []);
+
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
     router.replace("/login");
@@ -123,7 +136,7 @@ export default function RoleShell({
   const filteredRecent = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = q
-      ? recent.filter((item) => item.question.toLowerCase().includes(q))
+      ? recent.filter((item) => (item.title || item.question || "").toLowerCase().includes(q))
       : recent;
     return groupHistory(list.slice(0, 25), nowMs);
   }, [recent, search, nowMs]);
@@ -260,14 +273,14 @@ export default function RoleShell({
               </p>
               <ul className="space-y-0.5">
                 {rows.map((row) => (
-                  <li key={row.id}>
+                  <li key={row.session_id}>
                     <Link
-                      href={`/chat?history=${row.id}`}
+                      href={`/chat?session=${encodeURIComponent(row.session_id)}`}
                       onClick={() => setDrawerOpen(false)}
                       className="block truncate rounded-lg px-2.5 py-1.5 text-[13.5px] leading-5 text-white/80 transition-colors hover:bg-white/[0.06] hover:text-white"
-                      title={row.question}
+                      title={row.title}
                     >
-                      {row.question}
+                      {row.title}
                     </Link>
                   </li>
                 ))}

@@ -341,3 +341,16 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
   - **Cause**: CLI uploaded `backend/` as the root while Vercel looked for a nested `backend/` directory.
   - **Fix**: Pushed to GitHub (`61c98ee`) so Vercel's Git integration built inside `rootDirectory: "backend"` cleanly (`READY` in ~21s).
 - **How to test**: `vercel curl https://askdb-backend.vercel.app/api/health` returns `{"status":"ok"}`. Disable Deployment Protection on `askdb-backend` in Vercel Project Settings so the `frontend` proxy can reach `/api/*` publicly.
+
+---
+
+## Bug Fix: Group Chat History by Conversation Session (2026-12-26)
+
+- **What changed**: Added a nullable, indexed `session_id` column to `query_history` (migrated on Neon with Alembic `74bbafd25df4`). Updated `POST /api/chat/ask` to accept/return `session_id` (enforcing ownership so users cannot append to someone else's session) and `POST /api/chat/clarify` to inherit the original row's `session_id` (backfilling `legacy-<id>` for older rows). Added `GET /api/history/sessions` (one sidebar entry per session, titled by the first question) and `POST /api/history/sessions/{session_id}/open` (loads all turns chronologically; re-runs only `certified` SQL read-only). Updated `RoleShell.js` to list grouped sessions linking to `/chat?session=<id>` and refresh on `askdb:refresh-history`, and updated `app/chat/page.js` to track `sessionId`, send it on follow-ups, clear it on `New chat`, and load full threads from `?session=<id>` while keeping `?history=<id>` working.
+- **Why**: Sending a clarification or follow-up message in the same conversation was creating a separate sidebar entry for every turn.
+- **Files**: `backend/app/db/models.py`, `backend/alembic/versions/74bbafd25df4_add_session_id_to_query_history.py`, `backend/app/chat/router.py`, `backend/app/history/router.py`, `backend/tests/test_history_and_terms.py`, `frontend/components/RoleShell.js`, `frontend/app/chat/page.js`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**:
+  - **Bug**: Two sidebar entries appeared for a single chat session when the user picked a clarification option or sent a follow-up.
+  - **Cause**: `query_history` had no `session_id` column, and the sidebar fetched `GET /api/history` directly, rendering every individual attempt row as its own entry.
+  - **Fix**: Grouped attempts by `session_id` in the backend while keeping every attempt logged in `query_history` and `certification_checks` for auditing, and switched the sidebar to `GET /api/history/sessions`.
+- **How to test**: Run `pytest -v` in `backend/` (97 passed), `npm run build` in `frontend/`, then in `/chat` send an ambiguous question, pick a clarification option, and send a follow-up. Confirm the left sidebar shows only **one** entry under Today, and clicking it reloads all turns in the thread.

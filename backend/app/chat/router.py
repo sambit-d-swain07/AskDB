@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -22,6 +24,7 @@ chat_router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
+    session_id: str | None = Field(default=None, max_length=64)
 
 
 class ClarifyRequest(BaseModel):
@@ -33,6 +36,7 @@ def _save_attempt(
     db: Session,
     *,
     user_id: int,
+    session_id: str,
     question: str,
     sql: str,
     verdict: str,
@@ -40,6 +44,7 @@ def _save_attempt(
 ) -> int:
     history = QueryHistory(
         user_id=user_id,
+        session_id=session_id,
         question=question,
         sql=sql,
         verdict=verdict,
@@ -58,9 +63,6 @@ def _save_attempt(
         )
     db.commit()
     return history.id
-
-
-import re
 
 
 def _load_business_terms(db: Session, role: str) -> list[dict[str, str]]:
@@ -108,6 +110,7 @@ def _run_full_pipeline(
     current_user: User,
     db: Session,
     *,
+    session_id: str,
     original_question: str | None = None,
 ) -> dict:
     business_terms = _load_business_terms(db, current_user.role)
@@ -120,6 +123,7 @@ def _run_full_pipeline(
         history_id = _save_attempt(
             db,
             user_id=current_user.id,
+            session_id=session_id,
             question=stored_question,
             sql="",
             verdict="rejected",
@@ -132,6 +136,7 @@ def _run_full_pipeline(
             "explanation": reason,
             "checks": checks,
             "history_id": history_id,
+            "session_id": session_id,
             "retried": False,
         }
 
@@ -145,6 +150,7 @@ def _run_full_pipeline(
         history_id = _save_attempt(
             db,
             user_id=current_user.id,
+            session_id=session_id,
             question=stored_question,
             sql="",
             verdict="rejected",
@@ -157,6 +163,7 @@ def _run_full_pipeline(
             "explanation": reason,
             "checks": checks,
             "history_id": history_id,
+            "session_id": session_id,
             "retried": False,
         }
 
@@ -166,6 +173,7 @@ def _run_full_pipeline(
         _save_attempt(
             db,
             user_id=current_user.id,
+            session_id=session_id,
             question=stored_question,
             sql="",
             verdict="rejected",
@@ -180,6 +188,7 @@ def _run_full_pipeline(
         history_id = _save_attempt(
             db,
             user_id=current_user.id,
+            session_id=session_id,
             question=stored_question,
             sql="",
             verdict="needs_clarification",
@@ -194,6 +203,7 @@ def _run_full_pipeline(
             "explanation": ai_resp.question,
             "checks": [],
             "history_id": history_id,
+            "session_id": session_id,
             "retried": False,
         }
 
@@ -207,6 +217,7 @@ def _run_full_pipeline(
             _save_attempt(
                 db,
                 user_id=current_user.id,
+                session_id=session_id,
                 question=stored_question,
                 sql=sql,
                 verdict="rejected",
@@ -224,6 +235,7 @@ def _run_full_pipeline(
                 _save_attempt(
                     db,
                     user_id=current_user.id,
+                    session_id=session_id,
                     question=stored_question,
                     sql="",
                     verdict="rejected",
@@ -238,6 +250,7 @@ def _run_full_pipeline(
                 history_id = _save_attempt(
                     db,
                     user_id=current_user.id,
+                    session_id=session_id,
                     question=stored_question,
                     sql="",
                     verdict="needs_clarification",
@@ -254,6 +267,7 @@ def _run_full_pipeline(
                     "explanation": retry_resp.question,
                     "checks": [],
                     "history_id": history_id,
+                    "session_id": session_id,
                     "retried": True,
                 }
 
@@ -266,6 +280,7 @@ def _run_full_pipeline(
         history_id = _save_attempt(
             db,
             user_id=current_user.id,
+            session_id=session_id,
             question=stored_question,
             sql=sql,
             verdict="rejected",
@@ -278,6 +293,7 @@ def _run_full_pipeline(
             "explanation": explanation,
             "checks": checks,
             "history_id": history_id,
+            "session_id": session_id,
             "retried": retried,
         }
 
@@ -300,6 +316,7 @@ def _run_full_pipeline(
         history_id = _save_attempt(
             db,
             user_id=current_user.id,
+            session_id=session_id,
             question=stored_question,
             sql=sql,
             verdict="rejected",
@@ -312,12 +329,14 @@ def _run_full_pipeline(
             "explanation": explanation,
             "checks": all_checks,
             "history_id": history_id,
+            "session_id": session_id,
             "retried": retried,
         }
 
     history_id = _save_attempt(
         db,
         user_id=current_user.id,
+        session_id=session_id,
         question=stored_question,
         sql=sql,
         verdict="certified",
@@ -345,6 +364,7 @@ def _run_full_pipeline(
         "row_count": result["row_count"],
         "truncated": result["truncated"],
         "history_id": history_id,
+        "session_id": session_id,
         "retried": retried,
     }
 
@@ -361,7 +381,19 @@ def ask_question(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Question cannot be empty.",
         )
-    return _run_full_pipeline(question, current_user, db)
+    sid = (payload.session_id or "").strip() or uuid.uuid4().hex
+    if payload.session_id:
+        foreign_row = db.scalar(
+            select(QueryHistory.id)
+            .where(QueryHistory.session_id == sid, QueryHistory.user_id != current_user.id)
+            .limit(1)
+        )
+        if foreign_row is not None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Conversation session not found.",
+            )
+    return _run_full_pipeline(question, current_user, db, session_id=sid)
 
 
 @chat_router.post("/clarify")
@@ -390,10 +422,17 @@ def clarify_question(
             detail="Clarification context not found.",
         )
 
+    sid = orig.session_id
+    if not sid:
+        sid = f"legacy-{orig.id}"
+        orig.session_id = sid
+        db.commit()
+
     combined_question = f"{orig.question} (Clarification: {choice})"
     return _run_full_pipeline(
         combined_question,
         current_user,
         db,
+        session_id=sid,
         original_question=combined_question,
     )

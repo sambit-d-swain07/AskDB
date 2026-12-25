@@ -254,3 +254,113 @@ def test_write_or_delete_requests_rejected_as_read_only():
                 )
         finally:
             _cleanup_history(q)
+
+
+def test_session_grouping_for_followup_and_clarify():
+    from app.ai.generator import AIResponse
+
+    tag = uuid.uuid4().hex[:8]
+    q1 = f"pytest-sess-start-{tag}"
+    q2 = f"pytest-sess-follow-{tag}"
+    choice = "Show me monthly revenue"
+    combined = f"{q1} (Clarification: {choice})"
+    sid = None
+    try:
+        with TestClient(app) as mgr:
+            _login(mgr, "manager@gmail.com", "SEED_MANAGER_PASSWORD")
+
+            # Turn 1: needs clarification -> creates a new session_id
+            with patch(
+                "app.chat.router.generate_sql_or_clarify",
+                return_value=AIResponse(
+                    type="clarify",
+                    question="What would you like to know?",
+                    options=[choice],
+                ),
+            ):
+                r1 = mgr.post("/api/chat/ask", json={"question": q1})
+            assert r1.status_code == 200
+            d1 = r1.json()
+            assert d1["verdict"] == "needs_clarification"
+            sid = d1["session_id"]
+            assert sid
+
+            # Turn 2: clarification inherits the exact same session_id
+            with (
+                patch(
+                    "app.chat.router.generate_sql_or_clarify",
+                    return_value=AIResponse(
+                        type="sql",
+                        sql="SELECT id, name FROM v_product_catalog ORDER BY id LIMIT 2",
+                    ),
+                ),
+                patch(
+                    "app.chat.router.check_intent",
+                    return_value=(
+                        {"name": "intent", "passed": True, "reason": "Matches."},
+                        "Returns 2 products.",
+                    ),
+                ),
+            ):
+                r2 = mgr.post(
+                    "/api/chat/clarify",
+                    json={"history_id": d1["history_id"], "choice": choice},
+                )
+            assert r2.status_code == 200
+            assert r2.json()["session_id"] == sid
+
+            # Turn 3: follow-up ask passing session_id stays in the same session
+            with (
+                patch(
+                    "app.chat.router.generate_sql_or_clarify",
+                    return_value=AIResponse(
+                        type="sql",
+                        sql="SELECT id, name FROM v_product_catalog ORDER BY id LIMIT 1",
+                    ),
+                ),
+                patch(
+                    "app.chat.router.check_intent",
+                    return_value=(
+                        {"name": "intent", "passed": True, "reason": "Matches."},
+                        "Returns 1 product.",
+                    ),
+                ),
+            ):
+                r3 = mgr.post("/api/chat/ask", json={"question": q2, "session_id": sid})
+            assert r3.status_code == 200
+            assert r3.json()["session_id"] == sid
+
+            # Sidebar sessions endpoint returns exactly ONE entry for all 3 turns
+            sess_res = mgr.get("/api/history/sessions?limit=30")
+            assert sess_res.status_code == 200
+            matches = [s for s in sess_res.json() if s["session_id"] == sid]
+            assert len(matches) == 1
+            assert matches[0]["title"] == q1
+            assert matches[0]["message_count"] == 3
+            assert matches[0]["latest_verdict"] == "certified"
+
+            # Opening the session returns all 3 turns chronologically
+            open_res = mgr.post(f"/api/history/sessions/{sid}/open")
+            assert open_res.status_code == 200
+            opened = open_res.json()
+            assert opened["session_id"] == sid
+            assert opened["title"] == q1
+            assert len(opened["turns"]) == 3
+            assert opened["turns"][0]["verdict"] == "needs_clarification"
+            assert opened["turns"][1]["verdict"] == "certified"
+            assert opened["turns"][2]["verdict"] == "certified"
+
+        # Another non-admin user cannot open or append to this session
+        with TestClient(app) as emp:
+            _login(emp, "employee@gmail.com", "SEED_EMPLOYEE_PASSWORD")
+            assert emp.post(f"/api/history/sessions/{sid}/open").status_code == 404
+            assert (
+                emp.post(
+                    "/api/chat/ask",
+                    json={"question": "Show all products", "session_id": sid},
+                ).status_code
+                == 404
+            )
+    finally:
+        for q in (q1, q2, combined):
+            _cleanup_history(q)

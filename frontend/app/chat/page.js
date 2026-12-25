@@ -274,25 +274,77 @@ function TurnAnswer({ turn, onClarify }) {
 function ChatWorkspace({ user, resetKey, onReset }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const sessionParam = searchParams.get("session");
   const historyParam = searchParams.get("history");
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState([]);
+  const [sessionId, setSessionId] = useState(null);
   const bottomRef = useRef(null);
   const nextIdRef = useRef(1);
+  const loadedSessionRef = useRef(null);
   const loadedHistoryRef = useRef(null);
 
   useEffect(() => {
     if (resetKey > 0) {
+      loadedSessionRef.current = null;
       loadedHistoryRef.current = null;
+      setSessionId(null);
       setQuestion("");
       setTurns([]);
-      if (historyParam) router.replace("/chat");
+      if (sessionParam || historyParam) router.replace("/chat");
     }
-  }, [resetKey, historyParam, router]);
+  }, [resetKey, sessionParam, historyParam, router]);
 
-  // Load a saved conversation directly into /chat when ?history=<id> is clicked
+  // Load a full grouped conversation session directly into /chat when ?session=<id> is clicked
   useEffect(() => {
-    if (!historyParam || loadedHistoryRef.current === historyParam) return;
+    if (!sessionParam || loadedSessionRef.current === sessionParam) return;
+    loadedSessionRef.current = sessionParam;
+    loadedHistoryRef.current = null;
+    const id = nextIdRef.current++;
+    setTurns([
+      { id, question: "Loading conversation...", loading: true, slowAi: false, result: null, error: null },
+    ]);
+
+    fetch(`/api/history/sessions/${encodeURIComponent(sessionParam)}/open`, {
+      method: "POST",
+      credentials: "include",
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.detail || `HTTP ${res.status}`);
+        }
+        return data;
+      })
+      .then((data) => {
+        setSessionId(data.session_id || sessionParam);
+        const loadedTurns = (data.turns || []).map((t) => ({
+          id: nextIdRef.current++,
+          question: t.question || "Saved query",
+          loading: false,
+          slowAi: false,
+          result: t,
+          error: null,
+        }));
+        setTurns(loadedTurns);
+      })
+      .catch((err) => {
+        setTurns([
+          {
+            id,
+            question: "Saved conversation",
+            loading: false,
+            slowAi: false,
+            result: null,
+            error: err.message || "Could not load conversation.",
+          },
+        ]);
+      });
+  }, [sessionParam]);
+
+  // Backward compat: load a single saved item when ?history=<id> is clicked
+  useEffect(() => {
+    if (sessionParam || !historyParam || loadedHistoryRef.current === historyParam) return;
     loadedHistoryRef.current = historyParam;
     const id = nextIdRef.current++;
     setTurns([
@@ -311,6 +363,7 @@ function ChatWorkspace({ user, resetKey, onReset }) {
         return data;
       })
       .then((data) => {
+        if (data.session_id) setSessionId(data.session_id);
         setTurns([
           {
             id,
@@ -334,7 +387,7 @@ function ChatWorkspace({ user, resetKey, onReset }) {
           },
         ]);
       });
-  }, [historyParam]);
+  }, [sessionParam, historyParam]);
 
   useEffect(() => {
     if (turns.length > 0) {
@@ -422,11 +475,16 @@ function ChatWorkspace({ user, resetKey, onReset }) {
         );
         return;
       }
+      if (data.session_id) {
+        setSessionId(data.session_id);
+        loadedSessionRef.current = data.session_id;
+      }
       setTurns((prev) =>
         prev.map((t) =>
           t.id === id ? { ...t, loading: false, slowAi: false, result: data } : t
         )
       );
+      window.dispatchEvent(new Event("askdb:refresh-history"));
     } catch {
       setTurns((prev) =>
         prev.map((t) =>
@@ -444,7 +502,8 @@ function ChatWorkspace({ user, resetKey, onReset }) {
     const trimmed = question.trim();
     if (!trimmed || isBusy) return;
     setQuestion("");
-    runTurn("/api/chat/ask", { question: trimmed }, trimmed);
+    const body = sessionId ? { question: trimmed, session_id: sessionId } : { question: trimmed };
+    runTurn("/api/chat/ask", body, trimmed);
   }
 
   function handleClarify(historyId, origQuestion, choice) {
