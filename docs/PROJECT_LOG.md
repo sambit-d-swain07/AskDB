@@ -316,3 +316,13 @@ This log tracks every phase of AskDB in simple English. It is based on git histo
 - **Files**: `frontend/components/RoleShell.js`, `frontend/app/chat/page.js`, `frontend/components/ui/ruixen-moon-chat.js`, `docs/PROJECT_LOG.md`.
 - **Bugs, causes, and fixes**: None.
 - **How to test**: Run `npm run build` in `frontend/`, open `http://localhost:3000/chat`, verify no avatar in the top-right corner, press `Ctrl+K` / toggle the sidebar, ask a question to see animated entrances, expand **Show SQL & checks**, and test **Copy**.
+
+---
+
+## Deployment: Frontend Live on Vercel (2026-12-25)
+
+- **What changed**: Updated `frontend/next.config.mjs` so `/api/:path*` rewrites use `process.env.BACKEND_URL` (defaulting to `http://127.0.0.1:8001` locally, trimming trailing slashes). Deployed `frontend/` to Vercel production.
+- **Why**: To make the Next.js frontend live on Vercel while keeping local dev working and allowing the FastAPI backend to be plugged in via `BACKEND_URL`.
+- **Files**: `frontend/next.config.mjs`, `docs/PROJECT_LOG.md`.
+- **Bugs, causes, and fixes**: None.
+- **How to test**: Open the Vercel production URL to confirm the app loads; set `BACKEND_URL` in Vercel Project Settings once the FastAPI backend is deployed on Render/Railway, then redeploy.

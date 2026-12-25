@@ -12,10 +12,11 @@ const nextConfig = {
     },
   },
   async rewrites() {
+    const backendUrl = (process.env.BACKEND_URL || "http://127.0.0.1:8001").replace(/\/+$/, "");
     return [
       {
         source: "/api/:path*",
-        destination: "http://127.0.0.1:8001/api/:path*",
+        destination: `${backendUrl}/api/:path*`,
       },
     ];
   },
